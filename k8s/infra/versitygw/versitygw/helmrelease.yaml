@@ -91,7 +91,7 @@ spec:
         enabled: true
         create: false
         claimName: versitygw-data
-        size: 100Gi
+        size: 250Gi
         storageClassName: truenas-nfs-media
         accessMode: ReadWriteMany
 
