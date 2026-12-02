@@ -5,7 +5,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m
-  timeout: 5m
+  timeout: 15m
   chart:
     spec:
       chart: ./k8s/infra/valkey/valkey
