@@ -81,7 +81,7 @@ spec:
       redis:
         enabled: false
       externalRedis:
-        host: valkey.valkey.svc.cluster.local
+        host: valkey-haproxy.valkey.svc.cluster.local
         port: 6379
         existingSecret: argocd-valkey
 

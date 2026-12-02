@@ -15,6 +15,10 @@ forgejo:
   ingress:
     enabled: false
 
+  deployment:
+    annotations:
+      reloader.stakater.com/auto: "true"
+
   service:
     http:
       type: ClusterIP

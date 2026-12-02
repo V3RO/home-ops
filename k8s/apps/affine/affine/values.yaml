@@ -28,7 +28,7 @@ home-ops-app-chart:
           name: affine-db-url
           key: DATABASE_URL
     - name: REDIS_SERVER_HOST
-      value: valkey.valkey.svc.cluster.local
+      value: valkey-haproxy.valkey.svc.cluster.local
     - name: REDIS_SERVER_PORT
       value: "6379"
     - name: REDIS_SERVER_USERNAME
@@ -134,7 +134,7 @@ home-ops-app-chart:
               name: affine-db-url
               key: DATABASE_URL
         - name: REDIS_SERVER_HOST
-          value: valkey.valkey.svc.cluster.local
+          value: valkey-haproxy.valkey.svc.cluster.local
         - name: REDIS_SERVER_PORT
           value: "6379"
         - name: REDIS_SERVER_USERNAME

@@ -84,3 +84,52 @@ spec:
                     app.kubernetes.io/instance: valkey
                 topologyKey: kubernetes.io/hostname
 
+      # With Sentinel the "valkey" Service spans all nodes (read replicas
+      # included), so clients must go through valkey-haproxy.
+      sentinel:
+        enabled: true
+        replicas: 3
+        quorum: 2
+        existingSecret: valkey-auth
+        passwordKey: sentinel-password
+        podDisruptionBudget:
+          enabled: true
+          maxUnavailable: 1
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/instance: valkey
+                app.kubernetes.io/component: sentinel
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 128Mi
+
+      haproxy:
+        enabled: true
+        replicas: 2
+        podDisruptionBudget:
+          enabled: true
+          maxUnavailable: 1
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/instance: valkey
+                app.kubernetes.io/component: haproxy
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+

@@ -10,7 +10,7 @@ service:
 # Connects to the shared Valkey instance in the same namespace (k8s/infra/valkey/valkey)
 # using the existing "default" ACL user's credentials.
 valkey:
-  host: valkey.valkey.svc.cluster.local
+  host: valkey-haproxy.valkey.svc.cluster.local
   port: 6379
   username: default
   existingSecret: valkey-auth
