@@ -110,6 +110,20 @@ home-ops-route-chart:
           name: optio-api
           port: 4000
           weight: 1
+    # The sign-in start must go through the web container's /api proxy, which
+    # adds the browserChallenge the API requires; sent straight to the API it
+    # fails with "Start sign-in from the web app" (upstream #770). Fixed
+    # upstream after 0.26.9 by #838 (login page links /auth/login/<provider>);
+    # drop this rule once the release containing it is deployed.
+    - name: oidc-login
+      matches:
+        - path: { type: Exact, value: /api/auth/oidc/login }
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: optio-web
+          port: 3000
+          weight: 1
     # /api/internal/* uses bearer tokens for pod-to-API credential requests
     # and must stay cluster-internal. The upstream chart only blocks it with
     # an nginx ingress snippet, so the route denies it via DirectResponse.
