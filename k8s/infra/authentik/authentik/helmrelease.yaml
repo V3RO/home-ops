@@ -198,7 +198,6 @@ spec:
           - blueprint-argocd
           - blueprint-grafana
           - blueprint-outpost-service-connections
-          - blueprint-n8n
           - blueprint-seerr
           - blueprint-sonarr
           - blueprint-radarr
@@ -303,17 +302,6 @@ spec:
               slug: grafana
               metaLaunchUrl: https://grafana.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/grafana.svg
-            access: admin
-          - name: n8n
-            provider:
-              name: n8n
-              externalHost: https://n8n.schober.dev
-              mode: forward_single
-            application:
-              name: n8n
-              slug: n8n
-              metaLaunchUrl: https://n8n.schober.dev
-              icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/n8n.svg
             access: admin
           - name: seerr
             provider:

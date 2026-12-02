@@ -43,7 +43,6 @@ spec:
       - authentik
       - grafana
       - immich
-      - n8n
       - mealie
       - forgejo
       - prowlarr

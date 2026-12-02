@@ -168,7 +168,7 @@ home-ops-cnpg-cluster-chart:
       class: openebs-hostpath
   backup:
     # Existing clusters are staggered 03:05-03:50 (authentik 05, grafana 10,
-    # immich 15, n8n 20, mealie 25, forgejo + netbird 30, prowlarr 35,
+    # immich 15, mealie 25, forgejo + netbird 30, prowlarr 35,
     # radarr 40, sonarr 45, seerr 50); 03:55 was the next free slot.
     schedule: "0 55 3 * * *"
     # qui's own versitygw account (versitygw cnpgClients) -- not the shared

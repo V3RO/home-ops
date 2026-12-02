@@ -28,9 +28,6 @@ spec:
       namespace: valkey
     - group: gateway.kgateway.dev
       kind: GatewayExtension
-      namespace: n8n
-    - group: gateway.kgateway.dev
-      kind: GatewayExtension
       namespace: adguard
     - group: gateway.kgateway.dev
       kind: GatewayExtension
