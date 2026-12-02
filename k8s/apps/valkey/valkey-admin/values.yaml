@@ -1,6 +1,6 @@
 image:
   repository: valkey/valkey-admin
-  tag: "1.2.0"
+  tag: "1.4.0"
   pullPolicy: IfNotPresent
 
 service:
@@ -12,17 +12,18 @@ service:
 valkey:
   host: valkey-haproxy.valkey.svc.cluster.local
   port: 6379
+  endpointType: node
   username: default
   existingSecret: valkey-auth
   existingSecretPasswordKey: valkey-password
 
 resources:
   requests:
-    cpu: 50m
-    memory: 64Mi
-  limits:
-    cpu: 200m
+    cpu: 100m
     memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 1280Mi
 
 app:
   host: valkey-admin.schober.dev

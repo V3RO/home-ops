@@ -21,13 +21,23 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             - name: DEPLOYMENT_MODE
-              value: "K8"
+              value: "Web"
+            - name: SERVER_BIND_HOST
+              value: "0.0.0.0"
+            {{- if .Values.app.host }}
+            - name: VALKEY_ADMIN_ALLOWED_WS_ORIGINS
+              value: {{ printf "https://%s" .Values.app.host | quote }}
+            {{- end }}
             - name: PORT
+              value: {{ .Values.service.targetPort | quote }}
+            - name: SERVER_PORT
               value: {{ .Values.service.targetPort | quote }}
             - name: VALKEY_HOST
               value: {{ .Values.valkey.host | quote }}
             - name: VALKEY_PORT
               value: {{ .Values.valkey.port | quote }}
+            - name: VALKEY_ENDPOINT_TYPE
+              value: {{ .Values.valkey.endpointType | quote }}
             - name: VALKEY_AUTH_TYPE
               value: "password"
             - name: VALKEY_USERNAME
