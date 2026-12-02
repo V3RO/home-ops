@@ -1,0 +1,10 @@
+# Upstream only blocks /api/internal/* with an nginx ingress snippet; these
+# endpoints use bearer tokens and must stay cluster-internal. Referenced by
+# the api-internal-deny rule on the HTTPRoute.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: DirectResponse
+metadata:
+  name: optio-api-internal-deny
+  namespace: {{ .Release.Namespace }}
+spec:
+  status: 404

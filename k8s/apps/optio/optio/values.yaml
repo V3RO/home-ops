@@ -1,0 +1,124 @@
+optio:
+  # The namespace is created by the namespaces component (infra/default), not
+  # by the chart.
+  namespace: optio
+  createNamespace: false
+  publicUrl: https://optio.schober.dev
+  updates:
+    # Upgrades go through git/Renovate, not the in-app updater.
+    check: false
+  workspaces:
+    creation: admins
+  api:
+    replicas: 1 # upstream hard requirement
+    autoscaling:
+      enabled: false
+    image:
+      tag: "0.26.9"
+  web:
+    image:
+      tag: "0.26.9"
+  agent:
+    image:
+      tag: "0.26.9"
+    pvc:
+      storageClass: longhorn
+    cache:
+      storageClass: longhorn
+    git:
+      botName: opencode-bot
+      botEmail: opencode@schober.dev
+  # PostgreSQL comes from the CNPG helper, Valkey from the shared instance;
+  # the URLs are injected through the optio-runtime ExternalSecret.
+  postgresql:
+    enabled: false
+  redis:
+    enabled: false
+  existingSecrets:
+    DATABASE_URL: { name: optio-runtime, key: database-url }
+    REDIS_URL: { name: optio-runtime, key: redis-url }
+    OPTIO_ENCRYPTION_KEY: { name: optio-runtime, key: encryption-key }
+    OIDC_CLIENT_SECRET: { name: optio-runtime, key: oidc-client-secret }
+  auth:
+    disabled: false
+    deploymentAdmins:
+      - mario@schober.dev
+    # Authentik OIDC is the only sign-in method.
+    oidc:
+      issuerUrl: https://auth.schober.dev/application/o/optio/
+      clientId: optio
+      displayName: Authentik
+      scopes: "openid email profile"
+      groupsClaim: groups
+      usePkce: true
+  outbound:
+    # The SSRF guard blocks private ranges by default; agents push to the
+    # in-cluster Forgejo, so its Service is allowlisted here.
+    allowedHosts:
+      - forgejo-http.forgejo.svc.cluster.local
+  networkPolicy:
+    enabled: true
+    internalEgress:
+      namespaces:
+        - forgejo
+      ports:
+        - 3000
+  # Agent pods are created dynamically; cap what a rogue workload can claim.
+  resourceQuota:
+    enabled: true
+  ingress:
+    enabled: false
+  gatewayAPI:
+    # Creates its own Gateway; we attach to the internal one via
+    # home-ops-route-chart.
+    enabled: false
+  backup:
+    # CNPG barman backups instead of the upstream pg_dump CronJob.
+    enabled: false
+
+home-ops-cnpg-cluster-chart:
+  enabled: true
+  cluster:
+    storage:
+      size: 5Gi
+      class: openebs-hostpath
+  backup:
+    # 04:00 (affine/homeassistant) and 04:05 (securo/chaptarr) are taken;
+    # 04:10 is the next free slot.
+    schedule: "0 10 4 * * *"
+    credentials:
+      accessKeyIdRef: optio-backup-id
+      secretAccessKeyRef: optio-backup-secret
+
+home-ops-route-chart:
+  enabled: true
+  host: optio.schober.dev
+  backend:
+    name: optio-web
+    port: 3000
+  extraRules:
+    # /api and /ws go to the API Service; the web container also proxies
+    # them, but routing them directly keeps the WebSocket sessions off the
+    # Next.js server.
+    - name: api
+      matches:
+        - path: { type: PathPrefix, value: /api }
+        - path: { type: PathPrefix, value: /ws }
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: optio-api
+          port: 4000
+          weight: 1
+    # /api/internal/* uses bearer tokens for pod-to-API credential requests
+    # and must stay cluster-internal. The upstream chart only blocks it with
+    # an nginx ingress snippet, so the route denies it via DirectResponse.
+    - name: api-internal-deny
+      matches:
+        - path: { type: PathPrefix, value: /api/internal }
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.kgateway.dev
+            kind: DirectResponse
+            name: optio-api-internal-deny

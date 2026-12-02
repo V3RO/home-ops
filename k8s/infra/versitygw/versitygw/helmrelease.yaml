@@ -54,6 +54,7 @@ spec:
       - homeassistant
       - chaptarr
       - securo
+      - optio
 
     dataClients:
       - name: forgejo-data

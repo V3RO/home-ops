@@ -159,3 +159,10 @@ spec:
           istio.io/dataplane-mode: none
       - name: securo
       - name: papra
+      # Optio terminals/sessions are WebSocket-heavy and agent pods are
+      # created dynamically by the API. Keep the namespace out of the
+      # ambient mesh like opencode so that traffic goes straight from the
+      # Gateway to the pods.
+      - name: optio
+        labels:
+          istio.io/dataplane-mode: none

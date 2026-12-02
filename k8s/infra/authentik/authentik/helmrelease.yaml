@@ -140,6 +140,11 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: papraClientSecret
+          - name: AUTHENTIK_OPTIO_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret
+                key: optioClientSecret
           - name: AUTHENTIK_EMAIL__HOST
             valueFrom:
               secretKeyRef:
@@ -224,6 +229,7 @@ spec:
           - blueprint-chaptarr
           - blueprint-securo
           - blueprint-papra
+          - blueprint-optio
           - blueprint-valkey-admin
           - blueprint-thanos
           - blueprint-thanos-bucket
@@ -731,6 +737,27 @@ spec:
               metaLaunchUrl: https://papra.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/papra.svg
             access: user
+          - name: optio
+            provider:
+              kind: oauth2
+              name: Optio
+              clientId: optio
+              clientSecretEnv: AUTHENTIK_OPTIO_CLIENT_SECRET
+              grantTypes:
+                - authorization_code
+                - refresh_token
+              includeGroups: true
+              assertEmailVerified: true
+              redirectUris:
+                - url: https://optio.schober.dev/api/auth/oidc/callback
+                  matchingMode: strict
+            application:
+              name: Optio
+              slug: optio
+              metaLaunchUrl: https://optio.schober.dev
+              icon: https://optio.host/optio-mark.svg
+            # Admin-only: Optio agents can push code.
+            access: admin
           - name: homeassistant
             provider:
               kind: oauth2
@@ -787,6 +814,7 @@ spec:
         renovateClientSecret: authentik-renovate-client-secret
         securoClientSecret: authentik-securo-client-secret
         papraClientSecret: authentik-papra-client-secret
+        optioClientSecret: authentik-optio-client-secret
         userPasswords:
           - username: V3RO
             bitwardenItem: authentik-user-v3ro-password
