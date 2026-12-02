@@ -1,5 +1,5 @@
 claimName: media-data
-size: 4096Gi
+size: 5120Gi
 accessMode: ReadWriteMany
 storageClass: truenas-nfs-media
 
