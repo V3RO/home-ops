@@ -35,28 +35,34 @@ spec:
 
       replica:
         enabled: true
-        replicas: 2
+        # Chart 1.x counts the master in replicas (0.x counted only replicas)
+        replicas: 3
         replicationUser: default
-        persistence:
-          size: 2Gi
-          storageClass: openebs-hostpath
 
-      valkeyConfig: |-
+      persistence:
+        enabled: true
+        size: 2Gi
+        storageClass: openebs-hostpath
+
+      extraConfig: |-
         # Enable AOF persistence for better durability
         appendonly yes
         # Disable snapshots since AOF is enabled
         save ""
-        # Cap memory usage to keep the cache lightweight
-        maxmemory 256mb
-        maxmemory-policy allkeys-lru
+        # volatile-lru only evicts keys with a TTL, so job queues without TTLs
+        # (Immich/AFFiNE BullMQ, Forgejo queue, Securo Celery, Optio) are never
+        # evicted, while TTL'd caches/sessions/locks still are
+        maxmemory 512mb
+        maxmemory-policy volatile-lru
 
+      # Memory limit has headroom above maxmemory for the AOF rewrite
       resources:
         requests:
           cpu: 100m
-          memory: 128Mi
-        limits:
-          cpu: 250m
           memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 1Gi
 
       metrics:
         enabled: true
