@@ -1,0 +1,90 @@
+# Copy of the upstream chart's agent-pod policy (optio 0.26.9,
+# templates/network-policy.yaml), which is disabled in values.yaml: upstream
+# hardcodes ::ffff:0:0/96 in the IPv6 except list, and the API server rejects
+# IPv4-mapped IPv6 CIDRs ("must not have an IPv4-mapped IPv6 address"), so the
+# whole policy failed to apply. That entry is the only change; re-check this
+# copy against upstream when bumping the chart.
+#
+# Every pod the Optio API starts (repo, Job, persistent-agent pods) carries
+# `managed-by: optio`; the chart's own pods do not. Agents may reach DNS, the
+# Optio API, public HTTP(S), and the in-cluster Forgejo Service -- not
+# PostgreSQL, Valkey or anything else on the cluster network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-repo-pod-policy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .Release.Name }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      managed-by: optio
+  policyTypes:
+    - Ingress
+    - Egress
+  # The API reaches agent pods through exec (API server / kubelet), which
+  # NetworkPolicy does not cover.
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Optio API (git credential endpoint, callbacks)
+    - to:
+        - podSelector:
+            matchLabels:
+              app: {{ .Release.Name }}-api
+      ports:
+        - protocol: TCP
+          port: 4000
+    # Public HTTP(S): model APIs, package registries. Private, loopback,
+    # link-local (metadata) and multicast ranges are excluded.
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
+      to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+        - ipBlock:
+            cidr: ::/0
+            except:
+              - ::/128
+              - ::1/128
+              - 64:ff9b::/96
+              - 100::/64
+              - fc00::/7
+              - fe80::/10
+              - fec0::/10
+              - ff00::/8
+    # Forgejo through its in-cluster Service; git.schober.dev resolves to the
+    # internal Gateway VIP, which pod traffic cannot reach.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo
+      ports:
+        - protocol: TCP
+          port: 3000

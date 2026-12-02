@@ -57,12 +57,9 @@ optio:
     allowedHosts:
       - forgejo-http.forgejo.svc.cluster.local
   networkPolicy:
-    enabled: true
-    internalEgress:
-      namespaces:
-        - forgejo
-      ports:
-        - 3000
+    # The chart's policy is invalid on this cluster (hardcoded ::ffff:0:0/96);
+    # templates/network-policy.yaml ships a corrected copy instead.
+    enabled: false
   # Agent pods are created dynamically; cap what a rogue workload can claim.
   resourceQuota:
     enabled: true
