@@ -1,0 +1,166 @@
+# openGym runs the API and web containers in one pod: the web container proxies
+# /api to the API on localhost, which keeps the app on a single origin for
+# WebAuthn/passkeys. The API owns the /data volume, so it stays the main
+# container and the web container is added as a sidecar. One replica with
+# Recreate is mandatory: the API stores JSON files on a ReadWriteOnce volume,
+# and two API processes must never write them at once.
+home-ops-app-chart:
+  replicaCount: 1
+
+  strategy:
+    type: Recreate
+
+  image:
+    repository: ghcr.io/duartesantos8/opengym-api
+    tag: "1.4.6"
+    pullPolicy: IfNotPresent
+
+  ports:
+    - name: api
+      containerPort: 3000
+      protocol: TCP
+
+  env:
+    - name: PORT
+      value: "3000"
+    - name: DATA_DIR
+      value: /data
+    # Passkeys are bound to this exact hostname. Changing it later invalidates
+    # every existing passkey.
+    - name: RP_ID
+      value: opengym.schober.dev
+    - name: ORIGIN
+      value: https://opengym.schober.dev
+    - name: RP_NAME
+      value: openGym
+
+    # The first profile on an empty instance becomes its admin. Sign in through
+    # Authentik with the intended admin account first.
+    - name: FIRST_USER_ADMIN
+      value: "1"
+    - name: ALLOW_GUEST
+      value: "0"
+
+    # Authentik is the normal way in. Admins keep passkeys as break-glass.
+    - name: OIDC_ONLY
+      value: "1"
+    - name: OIDC_ISSUER
+      value: https://auth.schober.dev/application/o/opengym/
+    - name: OIDC_CLIENT_ID
+      value: opengym
+    - name: OIDC_LABEL
+      value: Authentik
+    - name: OIDC_SCOPES
+      value: "openid profile email groups"
+    - name: OIDC_GROUPS_CLAIM
+      value: groups
+    - name: OIDC_ALLOWED_GROUPS
+      value: homelab-users,homelab-admins
+    - name: OIDC_ROLE_MAP
+      value: "access=homelab-users, admin=homelab-admins"
+
+    - name: VAPID_SUBJECT
+      value: mailto:mario@schober.dev
+
+    # TRUST_PROXY is intentionally unset: the web container overwrites
+    # X-Forwarded-For with the gateway's address, so trusting it changes
+    # nothing for the sign-in throttle and would let any pod reaching port
+    # 3000 choose the recorded address.
+
+  livenessProbe:
+    httpGet:
+      path: /api/health
+      port: api
+    initialDelaySeconds: 30
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: api
+
+  extraContainers:
+    - name: web
+      image: ghcr.io/duartesantos8/opengym-web:1.4.6
+      imagePullPolicy: IfNotPresent
+      env:
+        # The image runs as uid 101, which cannot bind port 80 on Kubernetes.
+        - name: NGINX_PORT
+          value: "8080"
+        # Both containers share the pod network, so the API is on localhost.
+        - name: BACKEND
+          value: "127.0.0.1"
+        - name: PORT
+          value: "3000"
+      ports:
+        - name: web
+          containerPort: 8080
+          protocol: TCP
+      readinessProbe:
+        httpGet:
+          path: /
+          port: web
+      livenessProbe:
+        httpGet:
+          path: /
+          port: web
+        initialDelaySeconds: 30
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+
+  service:
+    ports:
+      # Named ports are scoped to the container that declares them, so target
+      # the web sidecar's port numerically.
+      - name: http
+        port: 80
+        targetPort: 8080
+        protocol: TCP
+
+  persistence:
+    data:
+      enabled: true
+      storageClass: longhorn
+      accessModes:
+        - ReadWriteOnce
+      size: 5Gi
+      mountPath: /data
+
+  externalSecrets:
+    secrets:
+      enabled: true
+      refreshInterval: 15m
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: bitwarden-app-secrets
+      data:
+        - secretKey: OIDC_CLIENT_SECRET
+          remoteRef:
+            key: authentik-opengym-client-secret
+      # The API is the main container, so envFrom injects the OIDC client
+      # secret exactly where it is needed.
+      injectAsEnv: true
+
+  # Restart when the Bitwarden-backed OIDC client secret rotates.
+  podAnnotations:
+    reloader.stakater.com/auto: "true"
+
+  # Native OIDC, so no Authentik forward-auth on the route.
+  home-ops-route-chart:
+    enabled: true
+    host: opengym.schober.dev
+    backend:
+      port: 80

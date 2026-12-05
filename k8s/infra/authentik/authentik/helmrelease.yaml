@@ -145,6 +145,11 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: optioClientSecret
+          - name: AUTHENTIK_OPENGYM_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret
+                key: opengymClientSecret
           - name: AUTHENTIK_EMAIL__HOST
             valueFrom:
               secretKeyRef:
@@ -230,6 +235,7 @@ spec:
           - blueprint-securo
           - blueprint-papra
           - blueprint-optio
+          - blueprint-opengym
           - blueprint-valkey-admin
           - blueprint-thanos
           - blueprint-thanos-bucket
@@ -758,6 +764,25 @@ spec:
               icon: https://optio.host/optio-mark.svg
             # Admin-only: Optio agents can push code.
             access: admin
+          - name: opengym
+            provider:
+              kind: oauth2
+              name: openGym
+              clientId: opengym
+              clientSecretEnv: AUTHENTIK_OPENGYM_CLIENT_SECRET
+              grantTypes:
+                - authorization_code
+                - refresh_token
+              includeGroups: true
+              redirectUris:
+                - url: https://opengym.schober.dev/api/oidc/callback
+                  matchingMode: strict
+            application:
+              name: openGym
+              slug: opengym
+              metaLaunchUrl: https://opengym.schober.dev
+              icon: https://raw.githubusercontent.com/DuarteSantos8/openGym/main/frontend/public/icon-512.png
+            access: user
           - name: homeassistant
             provider:
               kind: oauth2
@@ -815,6 +840,7 @@ spec:
         securoClientSecret: authentik-securo-client-secret
         papraClientSecret: authentik-papra-client-secret
         optioClientSecret: authentik-optio-client-secret
+        opengymClientSecret: authentik-opengym-client-secret
         userPasswords:
           - username: V3RO
             bitwardenItem: authentik-user-v3ro-password

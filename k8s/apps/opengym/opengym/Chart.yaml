@@ -1,0 +1,10 @@
+apiVersion: v2
+name: opengym
+description: "openGym self-hosted gym tracker with Authentik OIDC"
+type: application
+version: 0.1.0
+appVersion: "1.4.6"
+dependencies:
+  - name: home-ops-app-chart
+    version: 0.3.2
+    repository: oci://zot.schober.dev/charts
