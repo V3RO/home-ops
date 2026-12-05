@@ -775,12 +775,12 @@ spec:
                 - refresh_token
               includeGroups: true
               redirectUris:
-                - url: https://opengym.schober.dev/api/oidc/callback
+                - url: https://gym.schober.dev/api/oidc/callback
                   matchingMode: strict
             application:
               name: openGym
               slug: opengym
-              metaLaunchUrl: https://opengym.schober.dev
+              metaLaunchUrl: https://gym.schober.dev
               icon: https://raw.githubusercontent.com/DuarteSantos8/openGym/main/frontend/public/icon-512.png
             access: user
           - name: homeassistant

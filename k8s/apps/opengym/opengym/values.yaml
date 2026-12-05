@@ -28,9 +28,9 @@ home-ops-app-chart:
     # Passkeys are bound to this exact hostname. Changing it later invalidates
     # every existing passkey.
     - name: RP_ID
-      value: opengym.schober.dev
+      value: gym.schober.dev
     - name: ORIGIN
-      value: https://opengym.schober.dev
+      value: https://gym.schober.dev
     - name: RP_NAME
       value: openGym
 
@@ -61,6 +61,14 @@ home-ops-app-chart:
 
     - name: VAPID_SUBJECT
       value: mailto:mario@schober.dev
+
+    # openNutrition integration for the server-side coach/trainer summary.
+    # The in-cluster Service avoids a pod -> internal-gateway hairpin; the
+    # user-facing link still uses https://nutrition.schober.dev.
+    - name: NUTRITION_SOURCE
+      value: opennutrition
+    - name: NUTRITION_URL
+      value: http://opennutrition.opennutrition.svc.cluster.local
 
     # TRUST_PROXY is intentionally unset: the web container overwrites
     # X-Forwarded-For with the gateway's address, so trusting it changes
@@ -161,6 +169,6 @@ home-ops-app-chart:
   # Native OIDC, so no Authentik forward-auth on the route.
   home-ops-route-chart:
     enabled: true
-    host: opengym.schober.dev
+    host: gym.schober.dev
     backend:
       port: 80

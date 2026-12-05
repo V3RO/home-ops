@@ -1,0 +1,14 @@
+apiVersion: v2
+name: opennutrition
+description: "openNutrition food, supplement and body-weight tracker with CNPG PostgreSQL"
+type: application
+version: 0.1.0
+appVersion: "0.3.0"
+dependencies:
+  - name: home-ops-app-chart
+    version: 0.3.2
+    repository: oci://zot.schober.dev/charts
+  - name: home-ops-cnpg-cluster-chart
+    version: 0.1.0
+    repository: oci://zot.schober.dev/charts
+    condition: home-ops-cnpg-cluster-chart.enabled

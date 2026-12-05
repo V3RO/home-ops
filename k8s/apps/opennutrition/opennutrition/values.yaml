@@ -1,0 +1,175 @@
+# openNutrition's PostgreSQL is managed by CNPG. The app keeps its database in
+# PostgreSQL and only stores retained meal photos on /data, so the app can run
+# as a single replica behind the internal gateway.
+home-ops-app-chart:
+  replicaCount: 1
+
+  strategy:
+    type: Recreate
+
+  image:
+    repository: ghcr.io/duartesantos8/opennutrition
+    tag: "0.3.0"
+    pullPolicy: IfNotPresent
+
+  ports:
+    - name: http
+      containerPort: 3000
+      protocol: TCP
+
+  env:
+    - name: APP_URL
+      value: https://nutrition.schober.dev
+    - name: DATABASE_URL
+      valueFrom:
+        secretKeyRef:
+          name: opennutrition-db-url
+          key: DATABASE_URL
+    - name: UPLOAD_DIR
+      value: /data/uploads
+    - name: AUTO_MIGRATE
+      value: "true"
+
+    # Native openNutrition accounts. There is no OIDC support yet (upstream
+    # plans it as a later feature), so Authentik cannot be the sign-in path.
+    # The first account is always allowed and becomes admin.
+    - name: REGISTRATION_OPEN
+      value: "false"
+    - name: LOGIN_REQUIRED
+      value: "true"
+    - name: SESSION_DAYS
+      value: "30"
+
+    # Behind the internal gateway, so rate limits should use the forwarded
+    # client address rather than the gateway pod.
+    - name: TRUST_PROXY
+      value: "true"
+
+    - name: OFF_ENABLED
+      value: "true"
+    - name: OFF_USER_AGENT
+      value: "openNutrition/0.3.0 (self-hosted; mario@schober.dev)"
+
+    - name: PRIVACY_OPERATOR
+      value: Mario Schober
+    - name: PRIVACY_CONTACT
+      value: mario@schober.dev
+
+    # openNutrition links to openGym for weigh-in sync. The app validates the
+    # address and requires HTTPS. The openGym web origin is allowed to call the
+    # integration/summary and pair/redeem routes (browser CORS).
+    - name: OPENGYM_URL
+      value: https://gym.schober.dev
+    - name: INTEGRATION_ORIGINS
+      value: https://gym.schober.dev
+
+  # The image runs as the unprivileged `app` user. The PVC arrives root-owned,
+  # so fix ownership before the app starts; this avoids hard-coding the system
+  # uid/gid that Debian's useradd picks inside the image.
+  initContainers:
+    - name: fix-data-permissions
+      image: ghcr.io/duartesantos8/opennutrition:0.3.0
+      command:
+        - sh
+        - -c
+        - |
+          mkdir -p /data/uploads
+          chown app:app /data /data/uploads
+      securityContext:
+        runAsUser: 0
+        runAsNonRoot: false
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+          add:
+            - CHOWN
+            - FOWNER
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+      volumeMounts:
+        - name: data
+          mountPath: /data
+
+  livenessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    initialDelaySeconds: 30
+    periodSeconds: 30
+
+  readinessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 10
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+  service:
+    ports:
+      - name: http
+        port: 80
+        targetPort: http
+        protocol: TCP
+
+  persistence:
+    data:
+      enabled: true
+      storageClass: longhorn
+      accessModes:
+        - ReadWriteOnce
+      size: 5Gi
+      mountPath: /data
+
+  externalSecrets:
+    db-url:
+      enabled: true
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: bitwarden-cnpg-secrets
+      data:
+        - secretKey: password
+          remoteRef:
+            key: opennutrition-db-secret
+      template:
+        data:
+          DATABASE_URL: 'postgresql://opennutrition:{{ .password | urlquery }}@opennutrition-postgres-rw.opennutrition.svc.cluster.local:5432/opennutrition'
+
+  home-ops-route-chart:
+    enabled: true
+    host: nutrition.schober.dev
+    backend:
+      port: 80
+
+# ──────────────────────────────────────────────
+# Database (home-ops-cnpg-cluster-chart)
+# ──────────────────────────────────────────────
+home-ops-cnpg-cluster-chart:
+  enabled: true
+  cluster:
+    imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+    storage:
+      size: 5Gi
+      class: openebs-hostpath
+  backup:
+    # 03:20 is the next free nightly slot (03:15 immich, 03:25 mealie).
+    schedule: "0 20 3 * * *"
+    credentials:
+      accessKeyIdRef: opennutrition-backup-id
+      secretAccessKeyRef: opennutrition-backup-secret

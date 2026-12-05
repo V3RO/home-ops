@@ -86,6 +86,7 @@ spec:
       - name: affine
       - name: immich
       - name: opengym
+      - name: opennutrition
       - name: netbird
       - name: media
         labels:
