@@ -1,6 +1,6 @@
 image:
   repository: lscr.io/linuxserver/radarr
-  tag: "6.2.1"
+  tag: "6.4.4"
   pullPolicy: IfNotPresent
 
 env:
