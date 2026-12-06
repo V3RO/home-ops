@@ -1,0 +1,31 @@
+# Applied to every volume without its own recurring-job labels via the
+# `default` group. Without these, system snapshots left behind by replica
+# rebuilds are never purged (one 20Gi volume grew to 37GB per replica).
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: snapshot-cleanup
+  namespace: longhorn-system
+spec:
+  task: snapshot-cleanup
+  cron: "30 2 * * *"
+  groups:
+    - default
+  retain: 0
+  concurrency: 1
+---
+# Returns blocks of deleted files to the replicas. Needs
+# removeSnapshotsDuringFilesystemTrim (longhorn HelmRelease), otherwise
+# blocks still referenced by snapshots cannot be freed.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: filesystem-trim
+  namespace: longhorn-system
+spec:
+  task: filesystem-trim
+  cron: "45 2 * * 0"
+  groups:
+    - default
+  retain: 0
+  concurrency: 1

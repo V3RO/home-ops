@@ -68,6 +68,10 @@ spec:
 
         concurrentAutomaticEngineUpgradePerNodeLimit: 1
 
+        # Let the weekly filesystem-trim RecurringJob (longhorn-settings)
+        # also free blocks held only by removable system snapshots.
+        removeSnapshotsDuringFilesystemTrim: true
+
         logLevel: Info
 
         # Data engines: classic V1 (iSCSI) only. The V2 (SPDK) engine would
