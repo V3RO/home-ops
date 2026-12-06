@@ -128,7 +128,7 @@ immich:
 postgres:
   enabled: true
   clusterName: immich-postgres
-  instances: 3
+  instances: 2
   imageName: ghcr.io/tensorchord/cloudnative-vectorchord:17.5-0.4.3
   storage:
     class: openebs-hostpath

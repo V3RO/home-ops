@@ -45,7 +45,7 @@ spec:
       nameOverride: netbird
       cluster:
         name: netbird-postgres
-        instances: 3
+        instances: 2
         imageName: ghcr.io/cloudnative-pg/postgresql:18.1
         storage:
           size: 10Gi

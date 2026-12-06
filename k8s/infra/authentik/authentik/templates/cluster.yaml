@@ -4,7 +4,7 @@ metadata:
   name: authentik-postgres
   namespace: {{ .Release.Namespace }}
 spec:
-  instances: 3
+  instances: 2
   imageName: {{ .Values.postgres.imageName }}
 
   storage:

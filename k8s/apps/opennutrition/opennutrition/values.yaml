@@ -163,6 +163,7 @@ home-ops-app-chart:
 home-ops-cnpg-cluster-chart:
   enabled: true
   cluster:
+    instances: 2
     imageName: ghcr.io/cloudnative-pg/postgresql:18.1
     storage:
       size: 5Gi

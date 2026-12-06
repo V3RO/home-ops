@@ -119,12 +119,12 @@ home-ops-app-chart:
       subPath: auth_oidc.yaml
       readOnly: true
 
-  # The CNPG chart runs its own 3-instance cluster and backs it up to the
+  # The CNPG chart runs its own 2-instance cluster and backs it up to the
   # existing VersityGW bucket through the barman-cloud plugin.
   home-ops-cnpg-cluster-chart:
     enabled: true
     cluster:
-      instances: 3
+      instances: 2
       imageName: ghcr.io/cloudnative-pg/postgresql:18.1
       storage:
         class: openebs-hostpath

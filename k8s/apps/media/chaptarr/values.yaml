@@ -224,13 +224,13 @@ home-ops-app-chart:
   # ──────────────────────────────────────────────
   # home-ops-app-chart already declares the CNPG helper as a dependency, so
   # enable it through the nested key. Same shape as sonarr/radarr/prowlarr/
-  # seerr: 3 instances, openebs-hostpath (node-local, and CNPG handles
+  # seerr: 2 instances, openebs-hostpath (node-local, and CNPG handles
   # replication itself), barman-cloud backups to versitygw under the cluster's
   # own prefix.
   home-ops-cnpg-cluster-chart:
     enabled: true
     cluster:
-      instances: 3
+      instances: 2
       imageName: ghcr.io/cloudnative-pg/postgresql:18.1
       database: chaptarr
       owner: chaptarr

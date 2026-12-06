@@ -200,8 +200,10 @@ cluster `<release>-postgres`, database and owner `<release>`, credentials
 Secret `cnpg-<owner>-credentials` (basic-auth with a `password` key), and
 backup path `s3://cnpg-backups/<release>/`.
 
-- Use 3 instances on `openebs-hostpath` unless there is a reason not to; CNPG
-  handles replication itself.
+- Use 2 instances (primary + one standby) on `openebs-hostpath` unless there
+  is a reason not to; CNPG handles replication and automatic failover itself,
+  so a single node loss is survived. Don't enable synchronous replication
+  with 2 instances; writes would block while the standby is down.
 - Databases are backed up nightly to versitygw. Existing clusters use
   5-minute slots between `03:05` and `03:55`; pick an unused slot for a new app
   rather than reusing or overlapping one.

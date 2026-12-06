@@ -26,7 +26,7 @@ persistence:
 
 postgres:
   clusterName: prowlarr-postgres
-  instances: 3
+  instances: 2
   imageName: ghcr.io/cloudnative-pg/postgresql:18.1
   storage:
     class: openebs-hostpath

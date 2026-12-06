@@ -155,12 +155,13 @@ networkPolicy:
 # ──────────────────────────────────────────────
 # Database (home-ops-cnpg-cluster-chart)
 # ──────────────────────────────────────────────
-# Same shape as sonarr/radarr/prowlarr/seerr: 3 instances, openebs-hostpath
+# Same shape as sonarr/radarr/prowlarr/seerr: 2 instances, openebs-hostpath
 # (node-local, and CNPG handles replication itself), barman-cloud backups to
 # versitygw under the cluster's own prefix.
 home-ops-cnpg-cluster-chart:
   enabled: true
   cluster:
+    instances: 2
     # 2Gi matches sonarr/radarr/prowlarr/seerr. qui's own state is small: the
     # instance list, licenses, torznab indexers, tracker/file caches.
     storage:

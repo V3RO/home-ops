@@ -97,7 +97,7 @@ externalSecret:
 home-ops-cnpg-cluster-chart:
   enabled: true
   cluster:
-    instances: 3
+    instances: 2
     # The standard CNPG image already ships the pgvector package. The
     # Database resource in templates/database.yaml creates the extension as
     # superuser, which the application role cannot do on its own.

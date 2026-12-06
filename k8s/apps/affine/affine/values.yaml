@@ -216,6 +216,7 @@ home-ops-app-chart:
 home-ops-cnpg-cluster-chart:
   enabled: true
   cluster:
+    instances: 2
     imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16.15-1.1.1
     storage:
       size: 5Gi
