@@ -1,0 +1,21 @@
+# Allows the kgateway ListenerPolicies (OTel tracing providers) in
+# istio-ingress-internal and kgateway-external to reference this Service as
+# their tracing backend -- cross-namespace backendRefs are refused without a
+# ReferenceGrant in the target namespace.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: alloy-tracing-backends
+  namespace: {{ .Release.Namespace }}
+spec:
+  from:
+    - group: gateway.kgateway.dev
+      kind: ListenerPolicy
+      namespace: istio-ingress-internal
+    - group: gateway.kgateway.dev
+      kind: ListenerPolicy
+      namespace: kgateway-external
+  to:
+    - group: ""
+      kind: Service
+      name: alloy

@@ -1,0 +1,33 @@
+# Single ListenerPolicy for the gateway: kgateway does not merge multiple
+# listener policies on one gateway reliably (kgateway#11671), so tracing and
+# the NetBird WebSocket upgrade both live here. Spans go to Alloy (OTLP gRPC),
+# which forwards them to Tempo; the ambient mesh produces no spans itself.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: ListenerPolicy
+metadata:
+  name: kgateway-external
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: kgateway-external
+  default:
+    httpSettings:
+      tracing:
+        clientSampling: 100
+        randomSampling: 100
+        overallSampling: 100
+        provider:
+          openTelemetry:
+            grpcService:
+              backendRef:
+                name: alloy
+                namespace: monitoring
+                port: 4317
+      # NetBird clients reach the relay over a WebSocket (/relay and
+      # /ws-proxy/); Envoy rejects upgrade requests with 403 unless the
+      # upgrade is enabled.
+      upgradeConfig:
+        enabledUpgrades:
+          - websocket

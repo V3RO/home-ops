@@ -1,0 +1,31 @@
+# Trace every incoming request to Alloy (OTLP gRPC), which forwards them to
+# Tempo. The ambient mesh produces no spans itself (no waypoints, and these
+# are kgateway rather than Istio gateways), so the gateways are the trace
+# source.
+#
+# NOTE: kgateway does not merge multiple ListenerPolicies on one gateway
+# reliably (kgateway#11671), so this must stay the gateway's only one -- add
+# future listener settings here rather than as a second policy.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: ListenerPolicy
+metadata:
+  name: internal-gateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: internal-gateway
+  default:
+    httpSettings:
+      tracing:
+        clientSampling: 100
+        randomSampling: 100
+        overallSampling: 100
+        provider:
+          openTelemetry:
+            grpcService:
+              backendRef:
+                name: alloy
+                namespace: monitoring
+                port: 4317
