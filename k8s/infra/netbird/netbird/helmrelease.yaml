@@ -28,6 +28,9 @@ spec:
     # (Longhorn), so any chart-driven rollout (image bump, config change)
     # otherwise deadlocks with the new pod waiting on the volume the old pod
     # still holds, until the Helm upgrade times out and rolls back.
+    # maxSurge 0 makes the rollout stop the old pod first, like Recreate. Type
+    # Recreate itself can't be applied: the live Deployment already carries
+    # rollingUpdate defaults, which the apply can't remove.
     - kustomize:
         patches:
           - target:
@@ -37,8 +40,10 @@ spec:
               - op: add
                 path: /spec/strategy
                 value:
-                  type: Recreate
-                  rollingUpdate: null
+                  type: RollingUpdate
+                  rollingUpdate:
+                    maxSurge: 0
+                    maxUnavailable: 1
   values:
     externalSecret:
       refreshInterval: 1h
