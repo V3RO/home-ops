@@ -9,7 +9,7 @@ dependencies:
     version: 0.26.9
     repository: oci://ghcr.io/jonwiggins
   - name: home-ops-cnpg-cluster-chart
-    version: 0.1.0
+    version: 0.1.1
     repository: oci://zot.schober.dev/charts
     condition: home-ops-cnpg-cluster-chart.enabled
   - name: home-ops-route-chart
