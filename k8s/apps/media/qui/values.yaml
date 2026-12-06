@@ -1,7 +1,7 @@
 home-ops-app-chart:
   image:
     repository: ghcr.io/autobrr/qui
-    tag: v1.33.1
+    tag: v1.37.0
     pullPolicy: IfNotPresent
 
   strategy:
