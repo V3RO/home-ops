@@ -6,7 +6,7 @@ version: 0.1.0
 appVersion: "0.26.9"
 dependencies:
   - name: optio
-    version: 0.26.9
+    version: 0.26.12
     repository: oci://ghcr.io/jonwiggins
   - name: home-ops-cnpg-cluster-chart
     version: 0.1.1
