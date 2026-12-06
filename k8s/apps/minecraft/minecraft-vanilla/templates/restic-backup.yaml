@@ -1,0 +1,131 @@
+{{- if .Values.resticBackup.enabled }}
+# Restic backup via itzg/mc-backup: pauses the server over RCON, snapshots
+# /data into the versitygw `minecraft-backups` bucket, and prunes with the
+# configured retention (versitygw has no S3 lifecycle rules, so pruning has
+# to happen client-side).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-vanilla-backup
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: minecraft-vanilla-backup
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: 1
+  # Two replicas would run concurrent restic operations against the same
+  # repository and double-mount the RWO world PVC.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft-vanilla-backup
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: minecraft-vanilla-backup
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backup
+          image: {{ .Values.resticBackup.image | quote }}
+          env:
+            - name: BACKUP_METHOD
+              value: restic
+            - name: SRC_DIR
+              value: /data
+            - name: BACKUP_NAME
+              value: world
+            - name: RESTIC_REPOSITORY
+              value: {{ .Values.resticBackup.repository | quote }}
+            # Fixed host so restarts don't create a new host group that
+            # pruning ignores.
+            - name: RESTIC_HOST
+              value: minecraft-vanilla
+            - name: RESTIC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-vanilla-restic
+                  key: RESTIC_PASSWORD
+            - name: RESTIC_CACHE_DIR
+              value: /cache
+            - name: HOME
+              value: /cache
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-vanilla-s3-credentials
+                  key: access-key
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-vanilla-s3-credentials
+                  key: secret-key
+            - name: AWS_DEFAULT_REGION
+              value: homelab
+            - name: BACKUP_INTERVAL
+              value: {{ .Values.resticBackup.interval | quote }}
+            - name: INITIAL_DELAY
+              value: 2m
+            - name: BACKUP_ON_STARTUP
+              value: "true"
+            - name: PRUNE_RESTIC_RETENTION
+              value: {{ .Values.resticBackup.retention | quote }}
+            # Same exclusions as the old tar.gz job (`*.jar cache logs`).
+            - name: EXCLUDES
+              value: "*.jar,cache,logs,*.tmp"
+            - name: RCON_HOST
+              value: minecraft-vanilla.minecraft.svc.cluster.local
+            - name: RCON_PORT
+              value: "25575"
+            - name: SERVER_HOST
+              value: minecraft-vanilla.minecraft.svc.cluster.local
+            - name: SERVER_PORT
+              value: "25565"
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-vanilla-rcon
+                  key: rcon-password
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: cache
+              mountPath: /cache
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        # The world PVC is RWO openebs-hostpath; the local PV's node
+        # affinity makes this pod land on the same node as the server,
+        # which RWO allows.
+        - name: data
+          persistentVolumeClaim:
+            claimName: minecraft-vanilla
+            readOnly: true
+        - name: cache
+          emptyDir: {}
+        # mc-backup writes temp files; the root filesystem is read-only.
+        - name: tmp
+          emptyDir: {}
+{{- end }}

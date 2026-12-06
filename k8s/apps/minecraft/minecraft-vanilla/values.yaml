@@ -142,22 +142,10 @@ minecraft:
     annotations:
       mc-router.itzg.me/externalServerName: "vanilla.minecraft.schober.dev"
 
+  # Replaced by the restic mc-backup Deployment in
+  # templates/restic-backup.yaml.
   backup:
-    enabled: true
-    schedule: "0 4 * * *"
-    archivePrefix: minecraft-vanilla
-    excludes: "*.jar cache logs"
-    concurrencyPolicy: Forbid
-    suspend: false
-    s3:
-      endpoint: "http://versitygw.versitygw.svc.cluster.local:7070"
-      bucket: "minecraft-backups"
-      prefix: "minecraft-vanilla"
-      createBucketIfNotExists: false
-      existingSecret: minecraft-vanilla-s3-credentials
-    images:
-      worker: docker.io/itzg/minecraft-server:2026.9.2
-      uploader: docker.io/helmforge/mc:1.0.0
+    enabled: false
 
   externalSecrets:
     enabled: true
@@ -220,3 +208,16 @@ minecraft-exporter:
       memory: 64Mi
     limits:
       memory: 256Mi
+
+# Restic-based backup (itzg/mc-backup), rendered by
+# templates/restic-backup.yaml. Unlike the chart's tar.gz CronJob, restic
+# deduplicates, so each run only uploads changed chunks instead of the full
+# ~1.9 GB world -- and pruning is client-side, which versitygw needs since it
+# has no S3 lifecycle rules. 7-day retention by user decision. 2026.11.2 is
+# the newest tag older than 7 days (2026.12.0 was published 2026-12-02).
+resticBackup:
+  enabled: true
+  image: docker.io/itzg/mc-backup:2026.11.2
+  repository: s3:http://versitygw.versitygw.svc.cluster.local:7070/minecraft-backups/minecraft-vanilla-restic
+  interval: 24h
+  retention: "--keep-daily 7"
