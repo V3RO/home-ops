@@ -4,8 +4,9 @@ metadata:
   name: istio
   namespace: flux-system
 spec:
+  type: oci
   interval: 10m
-  url: https://istio-release.storage.googleapis.com/charts
+  url: oci://ghcr.io/istio/release/charts
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository

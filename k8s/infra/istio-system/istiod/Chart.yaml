@@ -6,4 +6,4 @@ version: 1.0.0
 dependencies:
   - name: istiod
     version: 1.30.7
-    repository: https://istio-release.storage.googleapis.com/charts
+    repository: oci://ghcr.io/istio/release/charts

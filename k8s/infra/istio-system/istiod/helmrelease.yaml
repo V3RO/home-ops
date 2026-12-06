@@ -29,6 +29,9 @@ spec:
       namespace: flux-system
   values:
     istiod:
+      hub: docker.io/istio
+      global:
+        hub: docker.io/istio
       profile: ambient
       meshConfig:
         enableTracing: true

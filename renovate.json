@@ -29,6 +29,12 @@
       "groupSlug": "netbird"
     },
     {
+      "description": "All Istio components (base, istiod, cni, ztunnel) are upgraded together",
+      "matchFileNames": ["k8s/infra/istio-system/**"],
+      "groupName": "istio",
+      "groupSlug": "istio"
+    },
+    {
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     }

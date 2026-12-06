@@ -29,4 +29,5 @@ spec:
     - name: istiod
       namespace: flux-system
   values:
+    hub: docker.io/istio
 

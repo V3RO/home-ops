@@ -28,6 +28,7 @@ spec:
     - name: base
       namespace: flux-system
   values:
+    hub: docker.io/istio
     profile: ambient
     ambient:
       # Default-on enrollment: every namespace joins the ambient mesh unless
