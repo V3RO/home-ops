@@ -3,6 +3,8 @@
   "extends": ["config:recommended", ":dependencyDashboard"],
   "timezone": "Europe/Vienna",
   "schedule": ["* 0-6 * * *"],
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
   "platformAutomerge": true,
   "automergeStrategy": "rebase",
   "flux": {
