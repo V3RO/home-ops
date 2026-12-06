@@ -15,7 +15,7 @@ home-ops-app-chart:
 
   image:
     repository: itzg/mc-router
-    tag: "1.50.1"
+    tag: "1.57.2"
     pullPolicy: IfNotPresent
 
   args:
