@@ -38,6 +38,7 @@ spec:
                 path: /spec/strategy
                 value:
                   type: Recreate
+                  rollingUpdate: null
   values:
     externalSecret:
       refreshInterval: 1h
