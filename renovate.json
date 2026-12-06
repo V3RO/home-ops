@@ -20,6 +20,15 @@
       "automerge": true
     },
     {
+      "description": "NetBird server chart and router client are upgraded together",
+      "matchFileNames": [
+        "k8s/infra/netbird/netbird/Chart.yaml",
+        "k8s/infra/netbird-router/router/deployment.yaml"
+      ],
+      "groupName": "netbird",
+      "groupSlug": "netbird"
+    },
+    {
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     }
