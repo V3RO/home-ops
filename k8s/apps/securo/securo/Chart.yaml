@@ -5,7 +5,7 @@ type: application
 version: 0.1.0
 dependencies:
   - name: securo
-    version: 0.18.0
+    version: 0.25.0
     repository: oci://ghcr.io/securo-finance/charts
   - name: home-ops-cnpg-cluster-chart
     version: 0.1.1
