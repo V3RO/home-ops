@@ -36,6 +36,10 @@ spec:
             port: 4317
             targetPort: 4317
             protocol: TCP
+            # kgateway picks the upstream protocol from appProtocol; without
+            # it the gateways' OTLP/gRPC tracers connect over HTTP/1.1 and
+            # every span export fails with a protocol error.
+            appProtocol: kubernetes.io/h2c
           - name: http-otlp
             port: 4318
             targetPort: 4318
