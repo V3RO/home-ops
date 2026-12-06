@@ -90,7 +90,11 @@ spec:
       image: quay.io/thanos/thanos:v0.42.5
       schedule: "0 3 * * *"
       activeDeadlineSeconds: 7200
-      scratchSize: 10Gi
+      # Compacting the 5m-resolution blocks needs more than 10Gi; at 10Gi
+      # the pod was evicted every night ("Usage of EmptyDir volume data
+      # exceeds the limit"), exited 0 so the Job still showed Complete, and
+      # retention, downsampling and partial-upload cleanup never ran.
+      scratchSize: 30Gi
       # Downsampling to 5m starts for blocks older than 40h and to 1h older
       # than 10d, so raw retention must stay above 40h and 5m above 10d.
       retention:
