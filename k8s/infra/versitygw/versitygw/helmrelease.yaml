@@ -55,6 +55,7 @@ spec:
       - chaptarr
       - securo
       - optio
+      - opennutrition
 
     dataClients:
       - name: forgejo-data
