@@ -23,6 +23,21 @@ spec:
     remediation:
       retries: 3
       remediateLastFailure: true
+  postRenderers:
+    # The chart only sets Recreate for the sqlite store. The data PVC is RWO
+    # (Longhorn), so any chart-driven rollout (image bump, config change)
+    # otherwise deadlocks with the new pod waiting on the volume the old pod
+    # still holds, until the Helm upgrade times out and rolls back.
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: netbird-server
+            patch: |
+              - op: add
+                path: /spec/strategy
+                value:
+                  type: Recreate
   values:
     externalSecret:
       refreshInterval: 1h
