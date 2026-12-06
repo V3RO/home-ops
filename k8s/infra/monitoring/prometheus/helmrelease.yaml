@@ -30,30 +30,32 @@ spec:
       server:
         replicaCount: 1
         statefulSet:
-          enabled: true
+          enabled: false
         persistentVolume:
-          enabled: true
-          storageClass: longhorn
-          size: 20Gi
+          enabled: false
+        emptyDir:
+          sizeLimit: 15Gi
+        # Recreate ensures two Thanos sidecars never upload overlapping blocks
+        # with identical external labels, which would halt the Thanos
+        # compactor.
+        strategy:
+          type: Recreate
 
-        # The chart default is retention: 15d, which is wildly out of proportion
-        # to this 20Gi volume: the actual ingest rate (explicit scrape jobs plus
-        # Alloy's remote-write of annotated pods) is ~12GB/day, so 15d of data
-        # would need on the order of 180GB. That mismatch jammed the volume to
-        # 100% and wedged Prometheus in an unrecoverable crash loop, because
-        # retention compaction only runs *after* a successful TSDB start - and
-        # the start fails on the full WAL. It could never free its own space.
+        # This is only the local window: the sidecar uploads each finished 2h
+        # block to S3, and Grafana's default datasource is Thanos Query (see
+        # k8s/infra/monitoring/grafana/helmrelease.yaml), so everything older
+        # than the last ~2h is served from the bucket anyway.
         #
-        # retention.size is therefore the setting that actually matters; it caps
-        # the TSDB below the volume size and leaves room for the WAL plus the
-        # head chunks that retention.size does not account for (~1-1.5GB here).
-        # retention.time stays as a belt-and-braces upper bound on age, but at
-        # this ingest rate the size limit is what will always fire first.
-        #
-        # With Thanos, this is only the local window: the sidecar uploads each
-        # finished 2h block to S3 and Thanos serves everything older.
-        retention: 5d
-        retentionSize: 15GB
+        # retention.size is the setting that actually matters; it caps the
+        # TSDB below the emptyDir sizeLimit and leaves room for the WAL plus
+        # the head chunks that retention.size does not account for (~1-1.5GB
+        # here). retention.time stays as a belt-and-braces upper bound on age,
+        # but at this ingest rate (~12GB/day) the size limit is what will
+        # always fire first. That matters because retention compaction only
+        # runs *after* a successful TSDB start - a full WAL fails the start
+        # and once wedged Prometheus in an unrecoverable crash loop.
+        retention: 1d
+        retentionSize: 10GB
 
         # Thanos requires external labels (cluster is also what the dotdc
         # dashboards select on). Applied to uploaded blocks and exposed to the

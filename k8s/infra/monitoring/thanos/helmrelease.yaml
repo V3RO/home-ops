@@ -64,10 +64,9 @@ spec:
       storegateway:
         enabled: true
         replicaCount: 1
+        # The data dir is only a block cache; an emptyDir is enough.
         persistence:
-          enabled: true
-          storageClass: longhorn
-          size: 5Gi
+          enabled: false
         resources:
           requests:
             cpu: 50m

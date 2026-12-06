@@ -15,8 +15,6 @@ spec:
   prune: true
   dependsOn:
     - name: namespaces
-    # PVCs use the longhorn storage class
-    - name: longhorn
     # HTTPRoute targets the internal Gateway
     - name: gateway
     # Thanos sidecar uploads to the versitygw `thanos` bucket

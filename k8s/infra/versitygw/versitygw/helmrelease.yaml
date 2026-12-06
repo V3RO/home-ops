@@ -65,8 +65,12 @@ spec:
       # with backup.s3.createBucketIfNotExists: false.
       - name: minecraft
         bucket: minecraft-backups
+      - name: loki
+        bucket: loki
       - name: papra
         bucket: papra
+      - name: tempo
+        bucket: tempo
       - name: thanos
         bucket: thanos
 

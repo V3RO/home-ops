@@ -15,8 +15,10 @@ spec:
   prune: true
   dependsOn:
     - name: namespaces
-    # PVCs use the longhorn storage class
-    - name: longhorn
+    # Tempo stores trace blocks in the versitygw `tempo` bucket
+    - name: versitygw
+    # tempo-s3 ExternalSecret
+    - name: external-secrets-config
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease

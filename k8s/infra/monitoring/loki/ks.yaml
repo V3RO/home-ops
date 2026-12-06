@@ -15,8 +15,10 @@ spec:
   prune: true
   dependsOn:
     - name: namespaces
-    # PVCs use the longhorn storage class
-    - name: longhorn
+    # Loki stores chunks in the versitygw `loki` bucket
+    - name: versitygw
+    # loki-s3 ExternalSecret
+    - name: external-secrets-config
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease

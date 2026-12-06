@@ -28,8 +28,42 @@ spec:
       namespace: flux-system
   values:
     tempo:
+      # Blocks live in the versitygw `tempo` bucket, so /var/tempo is a
+      # scratch emptyDir for the WAL. With persistence disabled the chart
+      # mounts nothing there, hence the explicit emptyDir.
       persistence:
-        enabled: true
-        storageClassName: longhorn
-        size: 10Gi
+        enabled: false
+
+      tempo:
+        # 7d trace retention, applied by the compactor against S3
+        retention: 168h
+
+        storage:
+          trace:
+            backend: s3
+            s3:
+              bucket: tempo
+              endpoint: versitygw.versitygw.svc.cluster.local:7070
+              region: homelab
+              insecure: true
+              forcepathstyle: true
+              # Expanded by -config.expand-env from the tempo-s3 Secret
+              # (templates/tempo-s3.yaml, pushed to Bitwarden by versitygw).
+              access_key: "${AWS_ACCESS_KEY_ID}"
+              secret_key: "${AWS_SECRET_ACCESS_KEY}"
+            wal:
+              path: /var/tempo/wal
+
+        extraArgs:
+          config.expand-env: "true"
+        extraEnvFrom:
+          - secretRef:
+              name: tempo-s3
+        extraVolumeMounts:
+          - name: storage
+            mountPath: /var/tempo
+
+      extraVolumes:
+        - name: storage
+          emptyDir: {}
 

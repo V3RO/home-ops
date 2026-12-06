@@ -40,14 +40,35 @@ spec:
           configs:
             - from: "2024-01-01"
               store: tsdb
-              object_store: filesystem
+              object_store: s3
               schema: v13
               index:
                 prefix: index_
                 period: 24h
 
         storage:
-          type: filesystem
+          type: s3
+          bucketNames:
+            chunks: loki
+            ruler: loki
+            admin: loki
+          s3:
+            endpoint: versitygw.versitygw.svc.cluster.local:7070
+            region: homelab
+            s3ForcePathStyle: true
+            insecure: true
+            # Expanded by -config.expand-env from the loki-s3 Secret
+            # (templates/loki-s3.yaml, pushed to Bitwarden by versitygw).
+            accessKeyId: "${AWS_ACCESS_KEY_ID}"
+            secretAccessKey: "${AWS_SECRET_ACCESS_KEY}"
+
+        # Compactor applies the 7d log retention against S3
+        compactor:
+          retention_enabled: true
+          delete_request_store: s3
+
+        limits_config:
+          retention_period: 7d
 
         # Ruler storage configuration
         rulerConfig:
@@ -73,13 +94,25 @@ spec:
       gateway:
         enabled: false
 
-      # Single binary mode with persistence
+      # Single binary mode; data lives in S3, so /var/loki is a scratch
+      # emptyDir (WAL, TSDB index cache, compactor working dir).
       singleBinary:
         replicas: 1
         persistence:
-          enabled: true
-          storageClass: longhorn
-          size: 10Gi
+          enabled: false
+        extraArgs:
+          - -config.expand-env=true
+        extraEnvFrom:
+          - secretRef:
+              name: loki-s3
+        # With persistence disabled the chart mounts nothing at /var/loki;
+        # give it an emptyDir for the WAL and scratch data.
+        extraVolumes:
+          - name: storage
+            emptyDir: {}
+        extraVolumeMounts:
+          - name: storage
+            mountPath: /var/loki
 
       # Disable all caches to save memory
       chunksCache:

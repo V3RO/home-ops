@@ -15,8 +15,6 @@ spec:
   prune: true
   dependsOn:
     - name: namespaces
-    # PVCs use the longhorn storage class
-    - name: longhorn
     # Querier connects to the sidecar; thanos-objstore Secret lives in the prometheus chart
     - name: prometheus
     - name: versitygw

@@ -1,0 +1,20 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: loki-s3
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretStoreRef:
+    name: bitwarden-app-secrets
+    kind: ClusterSecretStore
+  target:
+    name: loki-s3
+  data:
+    # Written by the VersityGW chart's PushSecret for the `loki` data client
+    # (k8s/infra/versitygw/versitygw/templates/data-client-credentials.yaml).
+    - secretKey: AWS_ACCESS_KEY_ID
+      remoteRef:
+        key: loki-id
+    - secretKey: AWS_SECRET_ACCESS_KEY
+      remoteRef:
+        key: loki-secret
