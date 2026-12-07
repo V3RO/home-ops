@@ -1,13 +1,12 @@
-home-ops-chart:
+home-ops-app-chart:
   image:
-    # NOTE: PUB_VERTD_URL and PUB_HOSTNAME are baked in at build time.
-    # The upstream image points to vert.sh's own servers.
-    # To use the self-hosted vertd at vertd.schober.dev, build a custom image with:
-    #   PUB_HOSTNAME=vert.schober.dev
-    #   PUB_VERTD_URL=https://vertd.schober.dev
-    repository: ghcr.io/vert-sh/vert
-    tag: "latest"
-    pullPolicy: Always
+    # Built by V3RO/vert-build from the Forgejo mirror with
+    # PUB_HOSTNAME=vert.schober.dev and PUB_VERTD_URL=https://vertd.schober.dev
+    # baked in. Tags are main-<commit-timestamp>-<sha>; Renovate tracks them
+    # with a regex versioning rule in renovate.json.
+    repository: zot.schober.dev/vert-sh/vert
+    tag: "main-20261126202441-5f014fb6fc9f"
+    pullPolicy: IfNotPresent
 
   ports:
     - name: http
@@ -35,15 +34,8 @@ home-ops-chart:
         protocol: TCP
         name: http
 
-  httpRoute:
+  home-ops-route-chart:
     enabled: true
-    hostnames:
-      - vert.schober.dev
-    parentRefs:
-      - name: internal-gateway
-        namespace: istio-ingress-internal
-        sectionName: https
-    rules:
-      - backendRefs:
-          - name: vert-sh-home-ops-chart
-            port: 80
+    host: vert.schober.dev
+    backend:
+      port: 80

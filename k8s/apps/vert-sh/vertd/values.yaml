@@ -1,5 +1,8 @@
-home-ops-chart:
+home-ops-app-chart:
   image:
+    # The upstream image ships ffmpeg plus the Intel media/VA-API drivers, so it
+    # can be used as-is. The Intel iGPU is exposed by the intel-gpu-plugin
+    # through CDI; requesting gpu.intel.com/i915 injects /dev/dri/renderD128.
     repository: ghcr.io/vert-sh/vertd
     tag: "latest"
     pullPolicy: Always
@@ -15,23 +18,36 @@ home-ops-chart:
     - name: ADMIN_PASSWORD
       valueFrom:
         secretKeyRef:
-          name: vertd-home-ops-chart-secrets
+          name: vertd-secrets
           key: admin-password
+    # Force the Intel VA-API encoder instead of relying on wgpu auto-detection.
+    # Valid values: nvidia, amd, intel, apple, cpu.
+    - name: VERTD_FORCE_GPU
+      value: "intel"
+    # Default is /dev/dri/renderD128; override only if the iGPU uses another node.
+    # - name: VERTD_VAAPI_DEVICE_PATH
+    #   value: "/dev/dri/renderD128"
 
   resources:
+    requests:
+      gpu.intel.com/i915: "1"
     limits:
       gpu.intel.com/i915: "1"
 
+  nodeSelector:
+    intel.feature.node.kubernetes.io/gpu: "true"
+
+  # vertd only serves /api/*; / returns 404 and would fail the probe.
   livenessProbe:
     httpGet:
-      path: /
+      path: /api/version
       port: http
     initialDelaySeconds: 10
     periodSeconds: 30
 
   readinessProbe:
     httpGet:
-      path: /
+      path: /api/version
       port: http
     initialDelaySeconds: 5
     periodSeconds: 10
@@ -43,18 +59,11 @@ home-ops-chart:
         protocol: TCP
         name: http
 
-  httpRoute:
+  home-ops-route-chart:
     enabled: true
-    hostnames:
-      - vertd.schober.dev
-    parentRefs:
-      - name: internal-gateway
-        namespace: istio-ingress-internal
-        sectionName: https
-    rules:
-      - backendRefs:
-          - name: vertd-home-ops-chart
-            port: 24153
+    host: vertd.schober.dev
+    backend:
+      port: 24153
 
   externalSecrets:
     secrets:

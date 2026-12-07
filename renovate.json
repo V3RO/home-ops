@@ -18,6 +18,12 @@
   },
   "packageRules": [
     {
+      "description": "VERT images use the upstream commit timestamp, not semver",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["zot.schober.dev/vert-sh/vert"],
+      "versioning": "regex:^main-(?<major>\\d{8})(?<minor>\\d{6})-[0-9a-f]{12}$"
+    },
+    {
       "matchUpdateTypes": ["patch", "digest", "pin"],
       "automerge": true
     },
@@ -39,6 +45,12 @@
     {
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Vert frontend builds should still open PRs without dashboard approval",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["zot.schober.dev/vert-sh/vert"],
+      "dependencyDashboardApproval": false
     }
   ]
 }
