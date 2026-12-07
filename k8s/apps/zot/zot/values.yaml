@@ -24,6 +24,7 @@ zot:
               "address": "0.0.0.0",
               "port": "5000",
               "externalUrl": "https://zot.schober.dev",
+              "compat": ["docker2s2"],
               "auth": {
                   "openid": {
                       "providers": {
