@@ -1,7 +1,7 @@
 home-ops-app-chart:
   image:
     repository: adguard/adguardhome
-    tag: v1.0.1
+    tag: v1.0.2
     pullPolicy: IfNotPresent
 
   args:
