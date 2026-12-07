@@ -48,6 +48,9 @@ forgejo:
     claimName: forgejo-data
 
   gitea:
+    admin:
+      username: gitea_admin
+      existingSecret: forgejo-admin-secret
     config:
       APP_NAME: "Forgejo"
 
@@ -204,3 +207,4 @@ externalSecret:
     valkeyPassword: valkey-password
     oauthClientSecret: authentik-forgejo-client-secret
     cnpgPassword: forgejo-db-secret
+    adminPassword: forgejo-admin-password
