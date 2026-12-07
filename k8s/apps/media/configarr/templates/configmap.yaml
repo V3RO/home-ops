@@ -11,94 +11,15 @@ data:
         api_key: !env SONARR_API_KEY
         quality_definition:
           type: series
-        # Remove quality profiles no longer managed by this config. Add any
-        # manually created profiles to `ignore` before applying if they should
-        # survive.
+        # Experimental: removes profiles no longer referenced in this config (e.g.
+        # leftovers from renames) instead of leaving them as unused orphans.
         delete_unmanaged_quality_profiles:
-          enabled: true
-          ignore: []
+          enabled: false
         include:
           - template: {{ .Values.config.sonarr.profile.trashId | quote }}
             source: TRASH
-          - template: {{ .Values.config.sonarr.hdProfile.trashId | quote }}
-            source: TRASH
           - template: {{ .Values.config.sonarr.animeProfile.trashId | quote }}
             source: TRASH
-        # Override the quality order of the included TRaSH profiles. Configarr
-        # merges these entries by profile name, so only the fields below replace
-        # the upstream defaults (the custom format scores still come from TRaSH).
-        #
-        # Each resolution is one quality group. Servarr treats releases inside a
-        # group as the same quality and then compares custom format scores. The
-        # source tier scores decide WEB/Remux/Bluray, while the small German DL
-        # bonus only breaks ties between otherwise comparable releases. 2160p
-        # still outranks 1080p because they are separate groups.
-        quality_profiles:
-          # 4K: WEB-DL/WebRip plus a Bluray-2160p fallback. If no 2160p release
-          # exists at all, fall back to the same HD line-up as the HD profile
-          # below (WEB-DL/WebRip, remux, Bluray). 2160p always outranks 1080p.
-          - name: {{ .Values.config.sonarr.profile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "2160p"
-            qualities:
-              - name: "2160p"
-                qualities:
-                  - "WEBDL-2160p"
-                  - "WEBRip-2160p"
-                  - "Bluray-2160p"
-              - name: "1080p"
-                qualities:
-                  - "WEBDL-1080p"
-                  - "WEBRip-1080p"
-                  - "Bluray-1080p Remux"
-                  - "Bluray-1080p"
-          # HD: WEB-DL/WebRip first, remux and Bluray as fallback. No 720p or
-          # lower qualities.
-          - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "1080p"
-            qualities:
-              - name: "1080p"
-                qualities:
-                  - "WEBDL-1080p"
-                  - "WEBRip-1080p"
-                  - "Bluray-1080p Remux"
-                  - "Bluray-1080p"
-          # The German profiles are clones, but configarr clones before these
-          # overrides are merged. Repeat the quality groups and set
-          # min_format_score so only releases with a German audio track qualify
-          # (German CF = 10000, German DL = 10250; English-only = 0).
-          - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "2160p"
-            min_format_score: 10000
-            qualities:
-              - name: "2160p"
-                qualities:
-                  - "WEBDL-2160p"
-                  - "WEBRip-2160p"
-                  - "Bluray-2160p"
-              - name: "1080p"
-                qualities:
-                  - "WEBDL-1080p"
-                  - "WEBRip-1080p"
-                  - "Bluray-1080p Remux"
-                  - "Bluray-1080p"
-          - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "1080p"
-            min_format_score: 10000
-            qualities:
-              - name: "1080p"
-                qualities:
-                  - "WEBDL-1080p"
-                  - "WEBRip-1080p"
-                  - "Bluray-1080p Remux"
-                  - "Bluray-1080p"
         custom_format_groups:
           - trash_guide:
               - id: 7e1724c5da59e7474803ad25be98f6a3 # [HDR Formats] HDR
@@ -115,176 +36,28 @@ data:
               - id: f206572b1147d0221bb1c96765b349e8 # [Release Groups] Anime (BD/WEB tiers, raws, LQ groups)
             assign_scores_to:
               - name: {{ .Values.config.sonarr.animeProfile.name | quote }}
-          - trash_guide:
-              # Reject LQ, BR-DISK, 3D, AV1, upscaled, bad dual groups, etc.
-              # The group's default selection is used; optional rules such as
-              # Obfuscated/Retags/No-RlsGroup are not enabled.
-              - id: 59c3af66780d08332fdc64e68297098f # [Unwanted] Unwanted Formats
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-              - name: {{ .Values.config.sonarr.animeProfile.name | quote }}
         cloneQualityProfiles:
           - from: {{ .Values.config.sonarr.profile.name | quote }}
             to: {{ .Values.config.sonarr.germanProfile.name | quote }}
-          - from: {{ .Values.config.sonarr.hdProfile.name | quote }}
-            to: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
         custom_formats:
-          # Source scoring: WEB > Remux > Bluray. The profiles group sources
-          # within one resolution, so these scores decide inside that group.
-          # Keeping fallback tiers non-zero means a good remux/Bluray still
-          # beats a bad one when no WEB release is available.
           - trash_ids:
-              - e6258996055b9fbab7e9cb2f75819294 # WEB Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 3000
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 3000
-          - trash_ids:
-              - 58790d4e2fdcd9733aa7ae68ba2bb503 # WEB Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 2900
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 2900
-          - trash_ids:
-              - d84935abd3f8556dcd51d4f27e22d0a6 # WEB Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 2800
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 2800
-          - trash_ids:
-              - d0c516558625b04b363fa6c5c2c7cfd4 # WEB Scene
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 2700
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 2700
-          - trash_ids:
-              - 9965a052eb87b0d10313b1cea89eb451 # Remux Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 2000
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 2000
-          - trash_ids:
-              - 8a1d0c3d7497e741736761a1da866a2e # Remux Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 1900
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 1900
-          - trash_ids:
-              - d6819cba26b1a6508138d25fb5e32293 # HD Bluray Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 1500
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 1500
-          - trash_ids:
-              - c2216b7b8aa545dc1ce8388c618f8d57 # HD Bluray Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 1400
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 1400
-          # German release-group tiers for the German profiles. WEB stays above
-          # Remux and Bluray, but fallback tiers remain quality-ranked.
-          - trash_ids:
-              - 68be37323132b35cf333c81a2ac8fc16 # German Web Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 3000
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 3000
-          - trash_ids:
-              - f51b96a50b0e6196cb69724b7833d837 # German Web Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 2900
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 2900
-          - trash_ids:
-              - bda67c2c0aae257308a4723d92475b86 # German Web Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 2800
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 2800
-          - trash_ids:
-              - da0f005f9c3edf34fc26e18dce8c6573 # German Remux Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 2000
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 2000
-          - trash_ids:
-              - 6bc5ccd80a03e7abb8f556eecd174b73 # German Remux Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 1900
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 1900
-          - trash_ids:
-              - 7940b2fb0278f27cf4f70187f2be95d6 # German Bluray Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 1500
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 1500
-          - trash_ids:
-              - 83b336a90d90d6b35ca673b007f80661 # German Bluray Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 1400
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 1400
-          - trash_ids:
-              - d8f8e1539827967e0e564833e6c08d33 # German Bluray Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 1300
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 1300
-          - trash_ids:
-              - c2eec878fa1989599c226ce4c287d6a7 # German Scene
-            assign_scores_to:
-              - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 1000
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 1000
-          - trash_ids:
-              # Small tie-breaker only: +250 is below the HDR bonus (+500) and
-              # below a meaningful source/tier difference. German+English wins
-              # over English-only when the releases are otherwise comparable.
+              # Same-tier tie-breaker only: quality (resolution/source) always outranks
+              # custom format score in Sonarr, so this can never cause a German dual-audio
+              # release to upgrade over a higher-quality English-only one (e.g. 1080p -> 2160p).
               - ed51973a811f51985f14e2f6f290e47a # German DL
             assign_scores_to:
               - name: {{ .Values.config.sonarr.profile.name | quote }}
-                score: 250
-              - name: {{ .Values.config.sonarr.hdProfile.name | quote }}
-                score: 250
+                score: 50
           - trash_ids:
-              # German-only releases. Combined with min_format_score above this
-              # makes the "(German)" profiles wait for German audio instead of
-              # silently falling back to an English-only release.
               - 8a9fcdbb445f2add0505926df3bb7b8a # German
             assign_scores_to:
               - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
                 score: 10000
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 10000
           - trash_ids:
-              # German profiles still require German (German = 10000). Dual-audio
-              # only gets a small +250 tie-breaker over German-only, so quality
-              # still decides between German candidates.
               - ed51973a811f51985f14e2f6f290e47a # German DL
             assign_scores_to:
               - name: {{ .Values.config.sonarr.germanProfile.name | quote }}
-                score: 10250
-              - name: {{ .Values.config.sonarr.germanHdProfile.name | quote }}
-                score: 10250
+                score: 11000
           - trash_ids:
               # Mild preference for dual-audio (JP+EN) releases, doesn't reject sub/dub-only
               - 418f50b10f1907201b6cfdf881f467b7 # Anime Dual Audio
@@ -319,12 +92,10 @@ data:
         api_key: !env RADARR_API_KEY
         quality_definition:
           type: movie
-        # Remove quality profiles no longer managed by this config. Add any
-        # manually created profiles to `ignore` before applying if they should
-        # survive.
+        # Experimental: removes profiles no longer referenced in this config (e.g.
+        # leftovers from renames) instead of leaving them as unused orphans.
         delete_unmanaged_quality_profiles:
-          enabled: true
-          ignore: []
+          enabled: false
         include:
           - template: {{ .Values.config.radarr.profile.trashId | quote }}
             source: TRASH
@@ -332,71 +103,6 @@ data:
             source: TRASH
           - template: {{ .Values.config.radarr.hdProfile.trashId | quote }}
             source: TRASH
-          - template: {{ .Values.config.radarr.animeProfile.trashId | quote }}
-            source: TRASH
-        # Override the quality order of the included TRaSH profiles. Configarr
-        # merges these entries by profile name, so only the fields below replace
-        # the upstream defaults (the custom format scores still come from TRaSH).
-        #
-        # Each profile puts all acceptable sources into one quality group. Servarr
-        # treats releases inside a group as the same quality and then compares
-        # custom format scores. The source tier scores decide WEB/Remux/Bluray,
-        # while the small German DL bonus only breaks ties between otherwise
-        # comparable releases. 2160p still outranks 1080p because they are
-        # separate groups.
-        quality_profiles:
-          # 4K: WEB-DL/WebRip plus a Bluray-2160p fallback. Remux and every
-          # 1080p/720p quality are intentionally not part of this profile.
-          - name: {{ .Values.config.radarr.profile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "2160p"
-            qualities:
-              - name: "2160p"
-                qualities:
-                  - "WEBDL-2160p"
-                  - "WEBRip-2160p"
-                  - "Bluray-2160p"
-          # HD: WEB-DL/WebRip first, remux and Bluray as fallback. No 720p or
-          # lower qualities.
-          - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "1080p"
-            qualities:
-              - name: "1080p"
-                qualities:
-                  - "WEBDL-1080p"
-                  - "WEBRip-1080p"
-                  - "Remux-1080p"
-                  - "Bluray-1080p"
-          # The German profiles are clones, but configarr clones before these
-          # overrides are merged. Repeat the quality group and set
-          # min_format_score so only releases with a German audio track qualify
-          # (German CF = 10000, German DL = 10250; English-only = 0).
-          - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "2160p"
-            min_format_score: 10000
-            qualities:
-              - name: "2160p"
-                qualities:
-                  - "WEBDL-2160p"
-                  - "WEBRip-2160p"
-                  - "Bluray-2160p"
-          - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-            upgrade:
-              allowed: true
-              until_quality: "1080p"
-            min_format_score: 10000
-            qualities:
-              - name: "1080p"
-                qualities:
-                  - "WEBDL-1080p"
-                  - "WEBRip-1080p"
-                  - "Remux-1080p"
-                  - "Bluray-1080p"
         custom_format_groups:
           - trash_guide:
               - id: ef20e67b95a381fb3bc6d1f06ea24f46 # [HDR Formats] HDR
@@ -413,193 +119,34 @@ data:
               - name: {{ .Values.config.radarr.hdProfile.name | quote }}
                 score: -10000
           - trash_guide:
-              # Reject LQ, BR-DISK, 3D, AV1, upscaled, bad dual groups, etc.
-              # The group's default selection is used; optional rules such as
-              # Obfuscated/Retags/No-RlsGroup are not enabled.
-              - id: a3ac6af01d78e4f21fcb75f601ac96df # [Unwanted] Unwanted Formats
+              - id: 6ebc4bfba9721581d3e9e8994456e6f7 # [Required] Anime Versions/Repacks
+              - id: 1f8404f7f72c7edc8901f2f3589d1a91 # [Release Groups] Anime (BD/WEB tiers, raws, LQ groups)
             assign_scores_to:
-              - name: {{ .Values.config.radarr.profile.name | quote }}
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
               - name: {{ .Values.config.radarr.animeProfile.name | quote }}
-        # The official anime profile is loaded under its TRaSH name and then
-        # renamed to {{ .Values.config.radarr.animeProfile.name | quote }}, so existing Seerr selections keep the same ID.
-        renameQualityProfiles:
-          - from: {{ .Values.config.radarr.animeProfile.trashName | quote }}
-            to: {{ .Values.config.radarr.animeProfile.name | quote }}
         cloneQualityProfiles:
           - from: {{ .Values.config.radarr.profile.name | quote }}
             to: {{ .Values.config.radarr.germanProfile.name | quote }}
-<<<<<<< Updated upstream
-=======
-          - from: {{ .Values.config.radarr.hdProfile.name | quote }}
-            to: {{ .Values.config.radarr.germanHdProfile.name | quote }}
->>>>>>> Stashed changes
         custom_formats:
-          # Source scoring: WEB > Remux > Bluray. The profiles group sources
-          # within one resolution, so these scores decide inside that group.
-          # Keeping fallback tiers non-zero means a good remux/Bluray still
-          # beats a bad one when no WEB release is available.
           - trash_ids:
-              - c20f169ef63c5f40c2def54abaf4438e # WEB Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.profile.name | quote }}
-                score: 3000
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 3000
-          - trash_ids:
-              - 403816d65392c79236dcb6dd591aeda4 # WEB Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.profile.name | quote }}
-                score: 2900
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 2900
-          - trash_ids:
-              - af94e0fe497124d1f9ce732069ec8c3b # WEB Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.profile.name | quote }}
-                score: 2800
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 2800
-          - trash_ids:
-              - 4d74ac4c4db0b64bff6ce0cffef99bf0 # UHD Bluray Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.profile.name | quote }}
-                score: 1500
-          - trash_ids:
-              - a58f517a70193f8e578056642178419d # UHD Bluray Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.profile.name | quote }}
-                score: 1400
-          - trash_ids:
-              - e71939fae578037e7aed3ee219bbe7c1 # UHD Bluray Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.profile.name | quote }}
-                score: 1300
-          - trash_ids:
-              - ed27ebfef2f323e964fb1f61391bcb35 # HD Bluray Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 1500
-          - trash_ids:
-              - c20c8647f2746a1f4c4262b0fbbeeeae # HD Bluray Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 1400
-          - trash_ids:
-              - 5608c71bcebba0a5e666223bae8c9227 # HD Bluray Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 1300
-          - trash_ids:
-              - 3a3ff47579026e76d6504ebea39390de # Remux Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 2000
-          - trash_ids:
-              - 9f98181fe5a3fbeb0cc29340da2a468a # Remux Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 1900
-          - trash_ids:
-              - 8baaf0b3142bf4d94c42a724f034e27a # Remux Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 1800
-          # German release-group tiers for the German profiles. WEB stays above
-          # Remux and Bluray, but fallback tiers remain quality-ranked.
-          - trash_ids:
-              - a2ab25194f463f057a5559c03c84a3df # German Web Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 3000
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 3000
-          - trash_ids:
-              - 08d120d5a003ec4954b5b255c0691d79 # German Web Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 2900
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 2900
-          - trash_ids:
-              - 439f9d71becaed589058ec949e037ff3 # German Web Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 2800
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 2800
-          - trash_ids:
-              - 8608a2ed20c636b8a62de108e9147713 # German Remux Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 2000
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 2000
-          - trash_ids:
-              - f9cf598d55ce532d63596b060a6db9ee # German Remux Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 1900
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 1900
-          - trash_ids:
-              - 54795711b78ea87e56127928c423689b # German Bluray Tier 01
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 1500
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 1500
-          - trash_ids:
-              - 1bfc773c53283d47c68e535811da30b7 # German Bluray Tier 02
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 1400
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 1400
-          - trash_ids:
-              - aee01d40cd1bf4bcded81ee62f0f3659 # German Bluray Tier 03
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 1300
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 1300
-          - trash_ids:
-              - 2d136d4e33082fe573d06b1f237c40dd # German Scene
-            assign_scores_to:
-              - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 1000
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 1000
-          - trash_ids:
-              # Small tie-breaker only: +250 is below the HDR bonus (+500) and
-              # below a meaningful source/tier difference. German+English wins
-              # over English-only when the releases are otherwise comparable.
+              # Same-tier tie-breaker only: quality (resolution/source) always outranks
+              # custom format score in Radarr, so this can never cause a German dual-audio
+              # release to upgrade over a higher-quality English-only one (e.g. WEB -> Bluray).
               - f845be10da4f442654c13e1f2c3d6cd5 # German DL
             assign_scores_to:
               - name: {{ .Values.config.radarr.profile.name | quote }}
-                score: 250
+                score: 50
               - name: {{ .Values.config.radarr.hdProfile.name | quote }}
-                score: 250
+                score: 50
           - trash_ids:
-              # German-only releases. Combined with min_format_score above this
-              # makes the "(German)" profiles wait for German audio instead of
-              # silently falling back to an English-only release.
               - 86bc3115eb4e9873ac96904a4a68e19e # German
             assign_scores_to:
               - name: {{ .Values.config.radarr.germanProfile.name | quote }}
                 score: 10000
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 10000
           - trash_ids:
-              # German profiles still require German (German = 10000). Dual-audio
-              # only gets a small +250 tie-breaker over German-only, so quality
-              # still decides between German candidates.
               - f845be10da4f442654c13e1f2c3d6cd5 # German DL
             assign_scores_to:
               - name: {{ .Values.config.radarr.germanProfile.name | quote }}
-                score: 10250
-              - name: {{ .Values.config.radarr.germanHdProfile.name | quote }}
-                score: 10250
+                score: 11000
           - trash_ids:
               # Mild preference for dual-audio (JP+EN) releases, doesn't reject sub/dub-only
               - 4a3b087eea2ce012fcc1ce319259a3be # Anime Dual Audio
