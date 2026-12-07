@@ -154,7 +154,7 @@ home-ops-app-chart:
   # sidecar inject it, so users only see the Authentik login.
   extraContainers:
     - name: auth-proxy
-      image: nginxinc/nginx-unprivileged:1.27-alpine@sha256:28d91bdce70ad09025ea901458fdd149259d8e05982ade79d4ef2c0d9470eb48
+      image: nginxinc/nginx-unprivileged:1.31-alpine@sha256:c3bcf3d1a53a027bfa515b9fe4fbbe7bf6b791476a5af853de439ad494b145bd
       command:
         - /bin/sh
         - -c
