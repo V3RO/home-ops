@@ -1,4 +1,8 @@
 # --- Official seerr-chart values (dependency, aliased to `seerr`) ---
+# NOTE: Seerr's Radarr/Sonarr connections, default quality profiles and the
+# `Advanced Requests` permission are stored in Seerr's Postgres database and are
+# managed in the Seerr UI, not by this chart. The profile names to select there
+# are defined in ../configarr/values.yaml.
 seerr:
   fullnameOverride: seerr
   service:

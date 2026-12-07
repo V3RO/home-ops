@@ -33,6 +33,11 @@ spec:
     external-secrets:
       bitwarden-sdk-server:
         enabled: true
+        # The SDK server only reads its TLS cert/key at startup. Without this,
+        # a cert-manager renewal leaves it serving the old certificate while
+        # External Secrets trusts the new CA, breaking every ExternalSecret.
+        podAnnotations:
+          reloader.stakater.com/auto: "true"
       namespaceOverride: "external-secrets"
       image:
         tls:
