@@ -80,7 +80,7 @@ home-ops-app-chart:
 
     - name: install-tools
       # Must match the Alpine release of the OpenCode image (currently 3.24.3).
-      image: alpine:3.24.3
+      image: alpine:3.25.0
       command:
         - /bin/sh
         - -c
