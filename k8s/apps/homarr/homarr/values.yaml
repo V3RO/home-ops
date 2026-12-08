@@ -1,0 +1,119 @@
+homarr:
+  image:
+    tag: "v2.16.0"
+
+  homarr:
+    logLevel: info
+    # Authentik is the only sign-in method. Admin rights come from the
+    # Authentik group chosen as the external admin group during onboarding
+    # (homelab-admins).
+    authProviders: oidc
+    # Kubernetes widgets; RBAC comes from templates/rbac.yaml, not the chart.
+    enableKubernetes: true
+    extraEnv:
+      - name: TZ
+        value: Europe/Vienna
+      # Required behind the TLS-terminating gateway for origin checks and
+      # secure cookies.
+      - name: BASE_URL
+        value: https://homarr.schober.dev
+      # Authentik is the one provider Homarr expects WITH a trailing slash.
+      - name: AUTH_OIDC_ISSUER
+        value: https://auth.schober.dev/application/o/homarr/
+      - name: AUTH_OIDC_CLIENT_ID
+        value: homarr
+      - name: AUTH_OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: homarr-secrets
+            key: oidc-client-secret
+      - name: AUTH_OIDC_CLIENT_NAME
+        value: Authentik
+      - name: AUTH_OIDC_AUTO_LOGIN
+        value: "true"
+      - name: AUTH_OIDC_SCOPE_OVERWRITE
+        value: openid email profile groups
+      - name: AUTH_OIDC_GROUPS_ATTRIBUTE
+        value: groups
+      - name: AUTH_LOGOUT_REDIRECT_URL
+        value: https://auth.schober.dev/application/o/homarr/end-session/
+      # The chart's redis.external only sets host/port/password; without this
+      # flag Homarr ignores them and starts its embedded Redis.
+      - name: REDIS_IS_EXTERNAL
+        value: "true"
+      # 0-2 Forgejo, 3 Immich, 4-8 AFFiNE, 9 Optio.
+      - name: REDIS_DATABASE_INDEX
+        value: "10"
+
+  # Must be set: otherwise the chart generates the key with `lookup`, which
+  # returns nothing under ArgoCD, so the key would rotate on every sync and
+  # saved integration credentials would become undecryptable.
+  encryption:
+    existingSecret: homarr-secrets
+    existingSecretKey: secret-encryption-key
+
+  database:
+    mode: external
+    external:
+      vendor: postgres
+      host: homarr-postgres-rw.homarr.svc.cluster.local
+      port: "5432"
+      name: homarr
+      username: homarr
+      existingSecret: cnpg-homarr-credentials
+      existingSecretPasswordKey: password
+
+  redis:
+    external: true
+    host: valkey-haproxy.valkey.svc.cluster.local
+    port: 6379
+    existingSecret: homarr-secrets
+    existingSecretKey: redis-password
+
+  # Postgres holds all state; /appdata is not needed.
+  persistence:
+    enabled: false
+
+  serviceAccount:
+    create: true
+    automountServiceAccountToken: true
+
+  gateway:
+    enabled: true
+    parentRefs:
+      - group: gateway.networking.k8s.io
+        kind: Gateway
+        name: internal-gateway
+        namespace: istio-ingress-internal
+        sectionName: https
+    hostnames:
+      - homarr.schober.dev
+
+  # CNPG barman backups instead of the chart's pg_dump CronJob.
+  backup:
+    enabled: false
+
+externalSecret:
+  refreshInterval: 1h0m0s
+  secretStoreRef:
+    name: bitwarden-app-secrets
+    kind: ClusterSecretStore
+  keys:
+    encryptionKey: homarr-encryption-key
+    authSecret: homarr-auth-secret
+    oidcClientSecret: authentik-homarr-client-secret
+    valkeyPassword: valkey-password
+
+home-ops-cnpg-cluster-chart:
+  enabled: true
+  cluster:
+    instances: 2
+    storage:
+      size: 2Gi
+      class: openebs-hostpath
+  backup:
+    # 03:05-04:10 are all taken; 04:15 is the next free slot.
+    schedule: "0 15 4 * * *"
+    credentials:
+      accessKeyIdRef: homarr-backup-id
+      secretAccessKeyRef: homarr-backup-secret

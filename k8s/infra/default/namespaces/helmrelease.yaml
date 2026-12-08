@@ -168,3 +168,4 @@ spec:
       - name: optio
         labels:
           istio.io/dataplane-mode: none
+      - name: homarr

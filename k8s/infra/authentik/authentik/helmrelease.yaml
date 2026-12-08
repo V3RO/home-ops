@@ -150,6 +150,11 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: opengymClientSecret
+          - name: AUTHENTIK_HOMARR_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret
+                key: homarrClientSecret
           - name: AUTHENTIK_EMAIL__HOST
             valueFrom:
               secretKeyRef:
@@ -236,6 +241,7 @@ spec:
           - blueprint-papra
           - blueprint-optio
           - blueprint-opengym
+          - blueprint-homarr
           - blueprint-valkey-admin
           - blueprint-thanos
           - blueprint-thanos-bucket
@@ -783,6 +789,26 @@ spec:
               metaLaunchUrl: https://gym.schober.dev
               icon: https://raw.githubusercontent.com/DuarteSantos8/openGym/main/frontend/public/icon-512.png
             access: user
+          - name: homarr
+            provider:
+              kind: oauth2
+              name: Homarr
+              clientId: homarr
+              clientSecretEnv: AUTHENTIK_HOMARR_CLIENT_SECRET
+              grantTypes:
+                - authorization_code
+                - refresh_token
+              includeGroups: true
+              assertEmailVerified: true
+              redirectUris:
+                - url: https://homarr.schober.dev/api/auth/callback/oidc
+                  matchingMode: strict
+            application:
+              name: Homarr
+              slug: homarr
+              metaLaunchUrl: https://homarr.schober.dev
+              icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/homarr.svg
+            access: user
           - name: homeassistant
             provider:
               kind: oauth2
@@ -841,6 +867,7 @@ spec:
         papraClientSecret: authentik-papra-client-secret
         optioClientSecret: authentik-optio-client-secret
         opengymClientSecret: authentik-opengym-client-secret
+        homarrClientSecret: authentik-homarr-client-secret
         userPasswords:
           - username: V3RO
             bitwardenItem: authentik-user-v3ro-password

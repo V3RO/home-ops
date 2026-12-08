@@ -35,8 +35,8 @@ homelab helper charts from the Zot OCI registry instead:
 
 | Chart | Use when | Version used in this repo |
 | --- | --- | --- |
-| `home-ops-app-chart` | The application has **no official Helm chart** | `0.3.1` |
-| `home-ops-cnpg-cluster-chart` | The application **needs a PostgreSQL database** | `0.1.0` |
+| `home-ops-app-chart` | The application has **no official Helm chart** | `0.3.2` |
+| `home-ops-cnpg-cluster-chart` | The application **needs a PostgreSQL database** | `0.1.1` |
 | `home-ops-route-chart` | The application's chart **does not support Gateway API** | `0.1.3` |
 
 All helper charts live in `oci://zot.schober.dev/charts` and are pinned in the
@@ -57,7 +57,7 @@ type: application
 version: 0.1.0
 dependencies:
   - name: home-ops-app-chart
-    version: 0.3.1
+    version: 0.3.2
     repository: oci://zot.schober.dev/charts
 ```
 
@@ -98,10 +98,10 @@ dependency so the database is explicit at the wrapper level:
 # Chart.yaml
 dependencies:
   - name: home-ops-app-chart
-    version: 0.3.1
+    version: 0.3.2
     repository: oci://zot.schober.dev/charts
   - name: home-ops-cnpg-cluster-chart
-    version: 0.1.0
+    version: 0.1.1
     repository: oci://zot.schober.dev/charts
     condition: home-ops-cnpg-cluster-chart.enabled
 ```
@@ -132,7 +132,7 @@ dependencies:
     version: 1.2.3
     repository: oci://ghcr.io/example/charts
   - name: home-ops-cnpg-cluster-chart
-    version: 0.1.0
+    version: 0.1.1
     repository: oci://zot.schober.dev/charts
     condition: home-ops-cnpg-cluster-chart.enabled
 ```

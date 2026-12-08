@@ -1,0 +1,13 @@
+apiVersion: v2
+name: homarr
+description: "Homarr dashboard (HelmForge chart) with CNPG PostgreSQL, shared Valkey and Authentik OIDC"
+type: application
+version: 0.1.0
+dependencies:
+  - name: homarr
+    version: 2.1.4
+    repository: oci://ghcr.io/helmforgedev/helm
+  - name: home-ops-cnpg-cluster-chart
+    version: 0.1.1
+    repository: oci://zot.schober.dev/charts
+    condition: home-ops-cnpg-cluster-chart.enabled

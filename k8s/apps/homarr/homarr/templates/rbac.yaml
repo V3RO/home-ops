@@ -1,0 +1,47 @@
+# Read-only access for Homarr's Kubernetes integration, limited to the calls
+# Homarr v2.16 makes (packages/api/src/router/kubernetes): only `list`, plus
+# `get` on ReplicaSets to resolve a pod's owning Deployment. No `watch`, and no
+# PersistentVolumes or Deployments, which upstream's chart grants but Homarr
+# never reads. The version endpoint is open to every authenticated identity.
+#
+# Secrets are deliberately left out. Homarr only shows their names, but
+# `list` on Secrets returns their data, i.e. every credential in the cluster.
+# As a result the Secrets page and the resource-count card error out; every
+# other Kubernetes view works.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-kubernetes-read
+rules:
+  - apiGroups: [""]
+    resources:
+      - nodes
+      - namespaces
+      - pods
+      - services
+      - configmaps
+      - persistentvolumeclaims
+    verbs: ["list"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["list"]
+  # Node CPU/memory from metrics-server (installed via the Talos patch).
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-kubernetes-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-kubernetes-read
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}
+    namespace: {{ .Release.Namespace }}
