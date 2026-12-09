@@ -30,7 +30,7 @@ home-ops-app-chart:
     repository: ghcr.io/anomalyco/opencode
     # Pinned by digest. Renovate can bump this in the usual way; keep the
     # digest so a moved tag cannot silently change the agent runtime.
-    tag: "2.2.5@sha256:1690aad69864d2f6714772d1e040918feebc6df5286d2bd7e181fbb35d12d4a9"
+    tag: "2.5.1@sha256:74533198ef795e10c1c9ba5379cf3df6c4ca7368574560c5cddfb0d926803f7e"
     pullPolicy: IfNotPresent
 
   initContainers:
