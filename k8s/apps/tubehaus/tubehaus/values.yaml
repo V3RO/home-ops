@@ -18,7 +18,7 @@ home-ops-app-chart:
 
   image:
     repository: ghcr.io/biolend83/tubehaus
-    tag: "2.6.0"
+    tag: "2.7.0"
     pullPolicy: IfNotPresent
 
   # Restart when the Bitwarden-backed OIDC client secret rotates.
