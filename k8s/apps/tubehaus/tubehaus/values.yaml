@@ -1,0 +1,234 @@
+# TubeHaus runs as one pod with three containers, mirroring upstream's
+# docker-compose.yml:
+#   - tubehaus (main): the server with its own YouTube engine, Cloudflare WARP
+#     in proxy mode, yt-dlp and whisper.cpp. It owns /data, so it stays the
+#     main container.
+#   - web: Caddy with the web app built in. Every request is checked against
+#     the server (forward_auth) before it is served, so Caddy is the login gate.
+#   - bgutil: PO-token provider for yt-dlp (live streams), which the server
+#     expects on 127.0.0.1:4416.
+# TubeHaus keeps all state as files under /data (no PostgreSQL or cache since
+# 1.6), so there is no CNPG cluster or Valkey. One replica with Recreate is
+# mandatory: the state lives on ReadWriteOnce volumes with a single writer.
+home-ops-app-chart:
+  replicaCount: 1
+
+  strategy:
+    type: Recreate
+
+  image:
+    repository: ghcr.io/biolend83/tubehaus
+    tag: "2.6.0"
+    pullPolicy: IfNotPresent
+
+  # Restart when the Bitwarden-backed OIDC client secret rotates.
+  podAnnotations:
+    reloader.stakater.com/auto: "true"
+
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+
+  # warp-svc must run as root and needs NET_ADMIN to set up its own routing
+  # inside the pod (proxy mode, the node's routing is untouched). This is the
+  # same set upstream's compose file grants: the runtime defaults + NET_ADMIN.
+  # The namespace is labeled privileged for this reason.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      add:
+        - NET_ADMIN
+    seccompProfile:
+      type: RuntimeDefault
+
+  # The server listens on localhost only: Caddy (same pod) is the auth gate,
+  # and nothing else in the cluster should be able to reach port 3010 and skip
+  # it. Its probes therefore run inside the container.
+  ports: []
+
+  env:
+    - name: TZ
+      value: Europe/Vienna
+    - name: HT_BIND
+      value: 127.0.0.1
+    - name: HT_PUBLIC_URL
+      value: https://tube.schober.dev
+    - name: HT_VID_PREFETCH
+      value: "4"
+    # Fixed here, so the settings page shows them as locked.
+    - name: TUBEHAUS_AUTH
+      value: accounts
+    # Authentik is the only way in; its application policy decides who may
+    # sign in (homelab-users / homelab-admins). The first OIDC sign-in creates
+    # the account, named after the preferred_username claim.
+    - name: HT_OIDC_ISSUER
+      value: https://auth.schober.dev/application/o/tubehaus/
+    - name: HT_OIDC_CLIENT_ID
+      value: tubehaus
+    - name: HT_OIDC_NAME
+      value: Authentik
+    - name: HT_OIDC_ONLY
+      value: "1"
+    # Offline saves live in /data/dl; keep them well below the PVC size.
+    - name: HT_SAVED_MAX_GB
+      value: "10"
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 3Gi
+
+  startupProbe:
+    exec:
+      command: ["curl", "-fsS", "-m", "5", "-o", "/dev/null", "http://127.0.0.1:3010/api/p/health"]
+    periodSeconds: 5
+    timeoutSeconds: 6
+    failureThreshold: 36
+  livenessProbe:
+    exec:
+      command: ["curl", "-fsS", "-m", "5", "-o", "/dev/null", "http://127.0.0.1:3010/api/p/health"]
+    periodSeconds: 30
+    timeoutSeconds: 10
+    failureThreshold: 3
+
+  extraContainers:
+    - name: web
+      image: ghcr.io/biolend83/tubehaus-web:2.6.0
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: TUBEHAUS_SITE
+          value: ":8080"
+        # Both containers share the pod network, so the server is on localhost.
+        - name: TUBEHAUS_SERVER
+          value: 127.0.0.1:3010
+        # Must match the server's TUBEHAUS_AUTH.
+        - name: TUBEHAUS_AUTH
+          value: accounts
+      ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+      # /api/p/health is open in the Caddyfile, so this checks Caddy and the
+      # server behind it.
+      readinessProbe:
+        httpGet:
+          path: /api/p/health
+          port: http
+        periodSeconds: 10
+        timeoutSeconds: 5
+      livenessProbe:
+        httpGet:
+          path: /robots.txt
+          port: http
+        initialDelaySeconds: 10
+        periodSeconds: 30
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      volumeMounts:
+        - name: caddy-data
+          mountPath: /data
+        - name: caddy-config
+          mountPath: /config
+
+    - name: bgutil
+      image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
+      imagePullPolicy: IfNotPresent
+      # Only the server (same pod) needs it.
+      args: ["--host", "127.0.0.1"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 96Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      volumeMounts:
+        - name: bgutil-tmp
+          mountPath: /tmp
+
+  extraVolumes:
+    - name: caddy-data
+      emptyDir: {}
+    - name: caddy-config
+      emptyDir: {}
+    - name: bgutil-tmp
+      emptyDir: {}
+
+  service:
+    ports:
+      # Named ports are scoped to the container that declares them, so target
+      # the web sidecar's port numerically.
+      - name: http
+        port: 80
+        targetPort: 8080
+        protocol: TCP
+
+  persistence:
+    # Library, accounts, settings (config.json), caches and offline saves.
+    data:
+      enabled: true
+      storageClass: longhorn
+      accessModes:
+        - ReadWriteOnce
+      size: 15Gi
+      mountPath: /data
+    # The WARP device registration; a new one is created if it is missing.
+    warp:
+      enabled: true
+      storageClass: longhorn
+      accessModes:
+        - ReadWriteOnce
+      size: 1Gi
+      mountPath: /var/lib/cloudflare-warp
+
+  externalSecrets:
+    secrets:
+      enabled: true
+      refreshInterval: 15m
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: bitwarden-app-secrets
+      data:
+        - secretKey: HT_OIDC_CLIENT_SECRET
+          remoteRef:
+            key: authentik-tubehaus-client-secret
+      # The server is the main container, so envFrom injects the OIDC client
+      # secret exactly where it is needed.
+      injectAsEnv: true
+
+  # Native OIDC, so no Authentik forward-auth on the route.
+  home-ops-route-chart:
+    enabled: true
+    host: tube.schober.dev
+    backend:
+      port: 80

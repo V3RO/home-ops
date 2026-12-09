@@ -155,6 +155,11 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: homarrClientSecret
+          - name: AUTHENTIK_TUBEHAUS_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret
+                key: tubehausClientSecret
           - name: AUTHENTIK_EMAIL__HOST
             valueFrom:
               secretKeyRef:
@@ -242,6 +247,7 @@ spec:
           - blueprint-optio
           - blueprint-opengym
           - blueprint-homarr
+          - blueprint-tubehaus
           - blueprint-valkey-admin
           - blueprint-thanos
           - blueprint-thanos-bucket
@@ -809,6 +815,24 @@ spec:
               metaLaunchUrl: https://homarr.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/homarr.svg
             access: user
+          - name: tubehaus
+            provider:
+              kind: oauth2
+              name: TubeHaus
+              clientId: tubehaus
+              clientSecretEnv: AUTHENTIK_TUBEHAUS_CLIENT_SECRET
+              grantTypes:
+                - authorization_code
+                - refresh_token
+              redirectUris:
+                - url: https://tube.schober.dev/api/p/auth/oidc/callback
+                  matchingMode: strict
+            application:
+              name: TubeHaus
+              slug: tubehaus
+              metaLaunchUrl: https://tube.schober.dev
+              icon: https://raw.githubusercontent.com/biolend83/tubehaus/main/web/y/icon.svg
+            access: user
           - name: homeassistant
             provider:
               kind: oauth2
@@ -868,6 +892,7 @@ spec:
         optioClientSecret: authentik-optio-client-secret
         opengymClientSecret: authentik-opengym-client-secret
         homarrClientSecret: authentik-homarr-client-secret
+        tubehausClientSecret: authentik-tubehaus-client-secret
         userPasswords:
           - username: V3RO
             bitwardenItem: authentik-user-v3ro-password

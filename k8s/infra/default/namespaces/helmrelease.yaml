@@ -118,6 +118,17 @@ spec:
           pod-security.kubernetes.io/warn: privileged
       - name: kiali
       - name: vert-sh
+      - name: tubehaus
+        labels:
+          # TubeHaus runs Cloudflare WARP (proxy mode) inside its server container;
+          # warp-svc needs root and NET_ADMIN to set up its own routing, which the
+          # restricted/baseline profiles reject. The namespace is single-purpose,
+          # so opt it into privileged instead of relaxing a shared namespace.
+          # WARP tunnels over UDP to Cloudflare, so keep it out of the ambient mesh.
+          istio.io/dataplane-mode: none
+          pod-security.kubernetes.io/enforce: privileged
+          pod-security.kubernetes.io/audit: privileged
+          pod-security.kubernetes.io/warn: privileged
       - name: rancher
         labels:
           pod-security.kubernetes.io/enforce: privileged

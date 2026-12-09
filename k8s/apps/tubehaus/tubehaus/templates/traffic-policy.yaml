@@ -1,0 +1,16 @@
+# kgateway applies Envoy's default 15s request timeout, which cuts off video
+# and live streams that TubeHaus proxies as long-running responses. The route
+# helper has no timeouts field, so disable it here for the generated route.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: {{ .Release.Name }}-timeouts
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ .Release.Name }}
+      sectionName: app
+  timeouts:
+    request: 0s
