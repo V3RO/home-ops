@@ -1,7 +1,7 @@
 home-ops-app-chart:
   image:
     repository: chaptarr/chaptarr
-    tag: "0.9.1000"
+    tag: "0.9.1001"
     pullPolicy: IfNotPresent
 
   # The database lives in CNPG below, but /config still holds config.xml,
