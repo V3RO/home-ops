@@ -9,7 +9,7 @@ home-ops-app-chart:
 
   image:
     repository: ghcr.io/duartesantos8/opennutrition
-    tag: "0.3.1"
+    tag: "0.3.2"
     pullPolicy: IfNotPresent
 
   ports:
@@ -68,7 +68,7 @@ home-ops-app-chart:
   # uid/gid that Debian's useradd picks inside the image.
   initContainers:
     - name: fix-data-permissions
-      image: ghcr.io/duartesantos8/opennutrition:0.3.1
+      image: ghcr.io/duartesantos8/opennutrition:0.3.2
       command:
         - sh
         - -c
