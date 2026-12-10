@@ -29,3 +29,6 @@ spec:
                 name: alloy
                 namespace: monitoring
                 port: 4317
+      upgradeConfig:
+        enabledUpgrades:
+          - websocket
