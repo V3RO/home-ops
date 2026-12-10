@@ -25,11 +25,15 @@ home-ops-app-chart:
             /data/state \
             /data/cache \
             /data/cache/npm \
+            /data/npm-global/bin \
+            /data/npm-global/lib/node_modules \
             /workspace
           chown 1000:1000 /data /workspace /data/home \
             /data/home/.local /data/home/.local/bin \
             /data/config /data/share /data/state \
-            /data/cache /data/cache/npm
+            /data/cache /data/cache/npm \
+            /data/npm-global /data/npm-global/bin \
+            /data/npm-global/lib /data/npm-global/lib/node_modules
       securityContext:
         runAsUser: 0
         runAsNonRoot: false
@@ -165,6 +169,8 @@ home-ops-app-chart:
       value: /data/cache
     - name: NPM_CONFIG_CACHE
       value: /data/cache/npm
+    - name: NPM_CONFIG_PREFIX
+      value: /data/npm-global
     - name: TMPDIR
       value: /tmp
     - name: TZ
@@ -172,7 +178,7 @@ home-ops-app-chart:
     - name: LANG
       value: C.UTF-8
     - name: PATH
-      value: /data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      value: /data/npm-global/bin:/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     - name: CODEG_HOST
       value: "0.0.0.0"
     - name: CODEG_PORT
