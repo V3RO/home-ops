@@ -20,6 +20,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: opencode
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: codeg
     - group: gateway.kgateway.dev
       kind: GatewayExtension
       namespace: media
@@ -35,6 +38,9 @@ spec:
     - group: gateway.kgateway.dev
       kind: GatewayExtension
       namespace: opencode
+    - group: gateway.kgateway.dev
+      kind: GatewayExtension
+      namespace: codeg
   to:
     - group: ""
       kind: Service

@@ -1,0 +1,313 @@
+home-ops-app-chart:
+  replicaCount: 1
+
+  strategy:
+    type: Recreate
+
+  image:
+    repository: ghcr.io/spacering-net/codeg
+    tag: "0.53.0@sha256:879d8ac9cb28160558c89914e9aae8bbf432e5c91203eccdebe3b4b7a7e816d5"
+    pullPolicy: IfNotPresent
+
+  initContainers:
+    - name: prepare-data
+      image: busybox:1.38
+      command:
+        - /bin/sh
+        - -c
+      args:
+        - |
+          set -eu
+          mkdir -p /data/home \
+            /data/home/.local/bin \
+            /data/config \
+            /data/share \
+            /data/state \
+            /data/cache \
+            /data/cache/npm \
+            /workspace
+          chown 1000:1000 /data /workspace /data/home \
+            /data/home/.local /data/home/.local/bin \
+            /data/config /data/share /data/state \
+            /data/cache /data/cache/npm
+      securityContext:
+        runAsUser: 0
+        runAsNonRoot: false
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+          add:
+            - CHOWN
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+      volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: workspace
+          mountPath: /workspace
+
+  ports:
+    - name: codeg
+      containerPort: 3080
+      protocol: TCP
+
+  service:
+    type: ClusterIP
+    ports:
+      - name: http
+        port: 3081
+        targetPort: http
+        protocol: TCP
+      - name: api
+        port: 3080
+        targetPort: codeg
+        protocol: TCP
+
+  extraContainers:
+    - name: auth-proxy
+      image: nginxinc/nginx-unprivileged:1.27-alpine@sha256:28d91bdce70ad09025ea901458fdd149259d8e05982ade79d4ef2c0d9470eb48
+      command:
+        - /bin/sh
+        - -c
+      args:
+        - |
+          set -eu
+          [ -n "$CODEG_TOKEN" ] || {
+            echo "CODEG_TOKEN is empty; refusing to start" >&2
+            exit 1
+          }
+          mkdir -p /tmp/proxy /tmp/client_body /tmp/fastcgi /tmp/uwsgi /tmp/scgi
+          sed "s|__CODEG_TOKEN__|${CODEG_TOKEN}|g" \
+            /etc/nginx/template/nginx.conf > /tmp/nginx.conf
+          exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+      env:
+        - name: CODEG_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: codeg-secrets
+              key: CODEG_TOKEN
+      ports:
+        - name: http
+          containerPort: 3081
+          protocol: TCP
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 20m
+          memory: 32Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+      volumeMounts:
+        - name: auth-proxy-config
+          mountPath: /etc/nginx/template
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+
+  serviceAccount:
+    create: false
+    name: codeg
+
+  podAnnotations:
+    reloader.stakater.com/auto: "true"
+
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
+
+  env:
+    - name: HOME
+      value: /data/home
+    - name: XDG_CONFIG_HOME
+      value: /data/config
+    - name: XDG_DATA_HOME
+      value: /data/share
+    - name: XDG_STATE_HOME
+      value: /data/state
+    - name: XDG_CACHE_HOME
+      value: /data/cache
+    - name: NPM_CONFIG_CACHE
+      value: /data/cache/npm
+    - name: TMPDIR
+      value: /tmp
+    - name: TZ
+      value: Europe/Berlin
+    - name: LANG
+      value: C.UTF-8
+    - name: PATH
+      value: /data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    - name: CODEG_HOST
+      value: "0.0.0.0"
+    - name: CODEG_PORT
+      value: "3080"
+    - name: CODEG_DATA_DIR
+      value: /data
+    - name: CODEG_STATIC_DIR
+      value: /app/web
+    - name: CODEG_BRIDGE_PORTS
+      value: "off"
+    - name: FORGEJO_USERNAME
+      value: opencode-bot
+    - name: FORGEJO_INSTANCE_URL
+      value: http://forgejo-http.forgejo.svc.cluster.local:3000
+    - name: GIT_TERMINAL_PROMPT
+      value: "0"
+    - name: GIT_CONFIG_COUNT
+      value: "4"
+    - name: GIT_CONFIG_KEY_0
+      value: credential.helper
+    - name: GIT_CONFIG_VALUE_0
+      value: '!f() { [ "$1" = "get" ] || exit 0; host=""; while IFS="=" read -r key value; do [ "$key" = "host" ] && host="$value"; done; case "${host%%:*}" in git.schober.dev|forgejo-http.forgejo.svc.cluster.local) ;; *) exit 0 ;; esac; echo "username=${FORGEJO_USERNAME}"; echo "password=${FORGEJO_TOKEN}"; }; f "$@"'
+    - name: GIT_CONFIG_KEY_1
+      value: user.name
+    - name: GIT_CONFIG_VALUE_1
+      value: opencode-bot
+    - name: GIT_CONFIG_KEY_2
+      value: user.email
+    - name: GIT_CONFIG_VALUE_2
+      value: opencode@schober.dev
+    - name: GIT_CONFIG_KEY_3
+      value: url.http://forgejo-http.forgejo.svc.cluster.local:3000/.insteadOf
+    - name: GIT_CONFIG_VALUE_3
+      value: https://git.schober.dev/
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+      ephemeral-storage: 1Gi
+    limits:
+      cpu: 4
+      memory: 8Gi
+      ephemeral-storage: 10Gi
+
+  startupProbe:
+    httpGet:
+      path: /
+      port: 3080
+    periodSeconds: 5
+    failureThreshold: 60
+  livenessProbe:
+    httpGet:
+      path: /
+      port: 3080
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readinessProbe:
+    httpGet:
+      path: /
+      port: 3080
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  terminationGracePeriodSeconds: 120
+
+  persistence:
+    data:
+      enabled: true
+      storageClass: longhorn
+      accessModes:
+        - ReadWriteOnce
+      size: 10Gi
+      mountPath: /data
+    workspace:
+      enabled: true
+      storageClass: longhorn
+      accessModes:
+        - ReadWriteOnce
+      size: 20Gi
+      mountPath: /workspace
+
+  externalSecrets:
+    secrets:
+      enabled: true
+      refreshInterval: 1h0m0s
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: bitwarden-app-secrets
+      data:
+        - secretKey: CODEG_TOKEN
+          remoteRef:
+            key: codeg-access-token
+        - secretKey: DEEPSEEK_API_KEY
+          remoteRef:
+            key: opencode-deepseek-api-key
+        - secretKey: FORGEJO_TOKEN
+          remoteRef:
+            key: opencode-forgejo-token
+      injectAsEnv: true
+
+  home-ops-route-chart:
+    enabled: true
+    host: codeg.schober.dev
+    backend:
+      port: 3081
+    authentik:
+      enabled: true
+
+  extraVolumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 2Gi
+    - name: auth-proxy-config
+      configMap:
+        name: codeg-auth-proxy
+
+  extraVolumeMounts:
+    - name: tmp
+      mountPath: /tmp
+
+apiRoute:
+  enabled: true
+  host: codeg-api.schober.dev
+
+networkPolicy:
+  enabled: true
+  forgejo:
+    namespace: forgejo
+    service: forgejo-http
+    port: 3000
+
+rbac:
+  enabled: true

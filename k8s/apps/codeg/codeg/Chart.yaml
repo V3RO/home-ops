@@ -1,0 +1,10 @@
+apiVersion: v2
+name: codeg
+description: "Codeg multi-agent coding server for the homelab, with Forgejo integration and Authentik SSO"
+type: application
+version: 0.1.0
+appVersion: "0.53.0"
+dependencies:
+  - name: home-ops-app-chart
+    version: 0.3.2
+    repository: oci://zot.schober.dev/charts
