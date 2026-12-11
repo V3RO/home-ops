@@ -279,6 +279,9 @@ home-ops-app-chart:
         - secretKey: DEEPSEEK_API_KEY
           remoteRef:
             key: opencode-deepseek-api-key
+        - secretKey: DEVIN_API_KEY
+          remoteRef:
+            key: DEVIN_API_KEY
         - secretKey: FORGEJO_TOKEN
           remoteRef:
             key: opencode-forgejo-token

@@ -59,6 +59,14 @@ spec:
     - toFQDNs:
         - matchName: api.deepseek.com
         - matchName: models.dev
+        - matchName: cdn.agentclientprotocol.com
+        - matchName: static.devin.ai
+        - matchName: api.devin.ai
+        - matchName: app.devin.ai
+        - matchName: cli.devin.ai
+        - matchName: server.codeium.com
+        - matchPattern: "*.codeium.com"
+        - matchPattern: "*.codeiumdata.com"
         - matchName: zot.schober.dev
         - matchName: registry.npmjs.org
         - matchName: pypi.org
