@@ -57,6 +57,7 @@ spec:
       - optio
       - opennutrition
       - homarr
+      - coder
 
     dataClients:
       - name: forgejo-data

@@ -183,3 +183,6 @@ spec:
         labels:
           istio.io/dataplane-mode: none
       - name: homarr
+      - name: coder
+        labels:
+          istio.io/dataplane-mode: none

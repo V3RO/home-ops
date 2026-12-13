@@ -1,0 +1,93 @@
+coder:
+  coder:
+    replicaCount: 1
+
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
+
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
+    service:
+      enable: true
+      type: ClusterIP
+
+    ingress:
+      enable: false
+
+    serviceAccount:
+      workspacePerms: true
+
+    env:
+      - name: CODER_PG_CONNECTION_URL
+        valueFrom:
+          secretKeyRef:
+            name: coder-runtime
+            key: database-url
+      - name: CODER_ACCESS_URL
+        value: "https://coder.schober.dev"
+      - name: CODER_OIDC_ISSUER_URL
+        value: "https://auth.schober.dev/application/o/coder/"
+      - name: CODER_OIDC_CLIENT_ID
+        value: "coder"
+      - name: CODER_OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: coder-runtime
+            key: oidc-client-secret
+      - name: CODER_OIDC_EMAIL_DOMAIN
+        value: "schober.dev"
+      - name: CODER_OIDC_SIGN_IN_TEXT
+        value: "Sign in with Authentik"
+      - name: CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE
+        value: "false"
+      - name: CODER_TELEMETRY_ENABLE
+        value: "false"
+      - name: CODER_UPDATE_CHECK
+        value: "false"
+      - name: FORGEJO_USERNAME
+        value: "opencode-bot"
+      - name: FORGEJO_EMAIL
+        value: "opencode@schober.dev"
+      - name: FORGEJO_INSTANCE_URL
+        value: "http://forgejo-http.forgejo.svc.cluster.local:3000"
+      - name: FORGEJO_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: coder-workspace-secrets
+            key: FORGEJO_TOKEN
+      - name: DEEPSEEK_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: coder-workspace-secrets
+            key: DEEPSEEK_API_KEY
+      - name: DEVIN_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: coder-workspace-secrets
+            key: DEVIN_API_KEY
+
+home-ops-cnpg-cluster-chart:
+  enabled: true
+  cluster:
+    instances: 2
+    storage:
+      size: 5Gi
+      class: openebs-hostpath
+  backup:
+    schedule: "0 20 4 * * *"
+    credentials:
+      accessKeyIdRef: coder-backup-id
+      secretAccessKeyRef: coder-backup-secret
+
+home-ops-route-chart:
+  enabled: true
+  host: coder.schober.dev
+  backend:
+    name: coder
+    port: 80
