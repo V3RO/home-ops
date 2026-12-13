@@ -32,5 +32,3 @@ spec:
       upgradeConfig:
         enabledUpgrades:
           - websocket
-      http2ProtocolOptions:
-        allowConnect: true
