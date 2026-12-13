@@ -1,4 +1,20 @@
+{{- if .Values.app.host }}
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: {{ printf "%s-timeouts" .Values.app.backendServiceName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: httproute-{{ .Values.app.backendServiceName }}
+      sectionName: app
+  timeouts:
+    request: 0s
+{{- end }}
 {{- if and .Values.app.authentik.enabled .Values.app.host }}
+---
 {{- $extAuth := .Values.app.authentik.extAuth }}
 {{- $extName := printf "%s-authentik" .Values.app.backendServiceName }}
 apiVersion: gateway.kgateway.dev/v1alpha1
