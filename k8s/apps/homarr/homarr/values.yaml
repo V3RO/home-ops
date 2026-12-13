@@ -41,7 +41,7 @@ homarr:
       # flag Homarr ignores them and starts its embedded Redis.
       - name: REDIS_IS_EXTERNAL
         value: "true"
-      # 0-2 Forgejo, 3 Immich, 4-8 AFFiNE, 9 Optio.
+      # 0-2 Forgejo, 3 Immich, 4-8 AFFiNE.
       - name: REDIS_DATABASE_INDEX
         value: "10"
 

@@ -54,7 +54,6 @@ spec:
       - homeassistant
       - chaptarr
       - securo
-      - optio
       - opennutrition
       - homarr
       - coder
