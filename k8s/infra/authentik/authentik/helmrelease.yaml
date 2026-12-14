@@ -252,6 +252,7 @@ spec:
           - blueprint-valkey-admin
           - blueprint-thanos
           - blueprint-thanos-bucket
+          - blueprint-tekton
           - blueprint-proxy-outpost
           - blueprint-users
           - blueprint-mfa
@@ -415,6 +416,16 @@ spec:
               slug: thanos-bucket
               metaLaunchUrl: https://thanos-bucket.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/thanos.svg
+            access: admin
+          - name: tekton
+            provider:
+              name: Tekton
+              externalHost: https://tekton.schober.dev
+              mode: forward_single
+            application:
+              name: Tekton
+              slug: tekton
+              metaLaunchUrl: https://tekton.schober.dev
             access: admin
           # forward_single, like the other media UIs. Shokofin reaches Shoko over
           # the in-cluster Service rather than this hostname, and proxies Shoko

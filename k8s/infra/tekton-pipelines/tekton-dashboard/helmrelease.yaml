@@ -1,0 +1,34 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tekton-dashboard
+  namespace: flux-system
+spec:
+  interval: 30m
+  timeout: 5m
+  chart:
+    spec:
+      chart: home-ops-route-chart
+      version: 0.1.3
+      sourceRef:
+        kind: HelmRepository
+        name: zot
+        namespace: flux-system
+  releaseName: tekton-dashboard
+  targetNamespace: tekton-pipelines
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    # The dashboard has no auth of its own; serve it behind Authentik forward-auth.
+    host: tekton.schober.dev
+    backend:
+      # Service created by the operator from the TektonDashboard CR.
+      name: tekton-dashboard
+      port: 9097
+    authentik:
+      enabled: true

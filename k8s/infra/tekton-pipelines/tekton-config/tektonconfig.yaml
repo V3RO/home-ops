@@ -3,9 +3,12 @@ kind: TektonConfig
 metadata:
   name: config
 spec:
-  # lite = Pipelines only; PaC is installed independently of the profile on
-  # Kubernetes since operator v0.81. Triggers/Chains/Dashboard can be added later.
-  profile: lite
+  # all = Pipelines, Triggers, Chains, Dashboard. PaC is installed independently
+  # of the profile on Kubernetes since operator v0.81.
+  profile: all
+  dashboard:
+    # Full access (rerun/cancel/delete runs); access is restricted to admins via Authentik.
+    readonly: false
   # Created and owned by the operator (not in the namespaces chart).
   targetNamespace: tekton-pipelines
   pruner:

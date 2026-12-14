@@ -23,6 +23,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: codeg
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: tekton-pipelines
     - group: gateway.kgateway.dev
       kind: GatewayExtension
       namespace: media
@@ -41,6 +44,9 @@ spec:
     - group: gateway.kgateway.dev
       kind: GatewayExtension
       namespace: codeg
+    - group: gateway.kgateway.dev
+      kind: GatewayExtension
+      namespace: tekton-pipelines
   to:
     - group: ""
       kind: Service
