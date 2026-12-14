@@ -70,3 +70,7 @@ spec:
       kind: HelmRepository
       name: kgateway-repo
       namespace: flux-system
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: HelmRepository
+      name: tekton-operator-repo
+      namespace: flux-system

@@ -28,6 +28,8 @@ resources:
   - ./node-feature-discovery
   - ./openebs
   - ./reloader
+  - ./tekton-operator
+  - ./tekton-pipelines
   - ./valkey
   - ./versitygw
   - ./volsync-system

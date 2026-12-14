@@ -1,0 +1,21 @@
+apiVersion: operator.tekton.dev/v1alpha1
+kind: TektonConfig
+metadata:
+  name: config
+spec:
+  # lite = Pipelines only; PaC is installed independently of the profile on
+  # Kubernetes since operator v0.81. Triggers/Chains/Dashboard can be added later.
+  profile: lite
+  # Created and owned by the operator (not in the namespaces chart).
+  targetNamespace: tekton-pipelines
+  pruner:
+    disabled: false
+    schedule: "0 4 * * *"
+    resources:
+      - pipelinerun
+      - taskrun
+    keep: 100
+  platforms:
+    kubernetes:
+      pipelinesAsCode:
+        enable: true
