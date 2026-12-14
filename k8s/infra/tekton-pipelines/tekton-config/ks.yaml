@@ -20,3 +20,9 @@ spec:
     - apiVersion: operator.tekton.dev/v1alpha1
       kind: TektonConfig
       name: config
+  # TektonConfig only reports a Ready condition, which kstatus ignores (it only
+  # understands Reconciling/Stalled), so without this it is always "healthy".
+  healthCheckExprs:
+    - apiVersion: operator.tekton.dev/v1alpha1
+      kind: TektonConfig
+      current: has(status.conditions) && status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')

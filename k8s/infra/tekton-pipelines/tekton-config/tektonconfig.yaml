@@ -11,6 +11,11 @@ spec:
     readonly: false
   # Created and owned by the operator (not in the namespaces chart).
   targetNamespace: tekton-pipelines
+  targetNamespaceMetadata:
+    labels:
+      # The knative-based controllers' probes on :8080 time out in the ambient
+      # mesh and crash-loop them; run the control plane outside the mesh (as ci does).
+      istio.io/dataplane-mode: none
   pruner:
     disabled: false
     schedule: "0 4 * * *"
