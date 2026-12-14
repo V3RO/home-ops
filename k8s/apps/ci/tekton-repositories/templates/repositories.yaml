@@ -1,0 +1,23 @@
+{{- range .Values.repositories }}
+apiVersion: pipelinesascode.tekton.dev/v1alpha1
+kind: Repository
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    # The Repository CRD is installed by the Tekton operator via Flux, which
+    # Argo does not wait for on a fresh bootstrap.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  url: {{ printf "%s/%s/%s" (trimSuffix "/" $.Values.forgejo.url) (.owner | default $.Values.forgejo.owner) .name }}
+  git_provider:
+    type: forgejo
+    url: {{ $.Values.forgejo.apiUrl }}
+    secret:
+      name: forgejo-pac
+      key: provider.token
+    webhook_secret:
+      name: forgejo-pac
+      key: webhook.secret
+---
+{{- end }}

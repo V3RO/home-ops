@@ -1,0 +1,6 @@
+forgejo:
+  url: https://git.schober.dev
+  apiUrl: http://forgejo-http.forgejo.svc.cluster.local:3000
+  owner: V3RO
+repositories:
+  - name: home-ops

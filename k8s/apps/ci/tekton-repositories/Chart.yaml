@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tekton-repositories
+description: Tekton Pipelines-as-Code Repository CRs and Forgejo credentials for the ci namespace
+type: application
+version: 0.1.0
