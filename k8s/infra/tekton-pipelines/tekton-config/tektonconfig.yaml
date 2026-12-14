@@ -9,6 +9,12 @@ spec:
   dashboard:
     # Full access (rerun/cancel/delete runs); access is restricted to admins via Authentik.
     readonly: false
+  result:
+    # Results (long-term run history) is part of profile all and would deploy its
+    # own Postgres StatefulSet; not needed for now. If wanted later, point it at
+    # a CNPG cluster (is_external_db/db_host) instead.
+    disabled: true
+    is_external_db: false
   # Created and owned by the operator (not in the namespaces chart).
   targetNamespace: tekton-pipelines
   targetNamespaceMetadata:
