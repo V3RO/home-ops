@@ -83,6 +83,11 @@ forgejo:
       security:
         INSTALL_LOCK: true
 
+      webhook:
+        # Forgejo only delivers to external hosts by default. Keep that and also
+        # allow the in-cluster Tekton Pipelines-as-Code controller.
+        ALLOWED_HOST_LIST: external,pipelines-as-code-controller.tekton-pipelines.svc.cluster.local
+
       # Everything Forgejo can keep in object storage goes to versitygw, which
       # is backed by the HDD pool. That is LFS, packages, attachments,
       # avatars, repo archives and Actions logs/artifacts -- i.e. the data
