@@ -1,6 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":dependencyDashboard"],
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    "local>V3RO/tekton-catalog//renovate/default"
+  ],
   "timezone": "Europe/Vienna",
   "schedule": ["* 0-6 * * *"],
   "prHourlyLimit": 0,
@@ -16,6 +20,16 @@
   "kubernetes": {
     "managerFilePatterns": ["/^k8s/.+\\.ya?ml$/"]
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^talos\\/bootstrap\\/cilium\\/install\\.yaml$/"],
+      "matchStrings": ["--version=v(?<currentValue>[^\\s\"']+)"],
+      "depNameTemplate": "cilium",
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://helm.cilium.io/"
+    }
+  ],
   "packageRules": [
     {
       "description": "VERT images use the upstream commit timestamp, not semver",
@@ -26,6 +40,12 @@
     {
       "matchUpdateTypes": ["patch", "digest", "pin"],
       "automerge": true
+    },
+    {
+      "description": "Talos bootstrap and Flux Cilium versions are upgraded together",
+      "matchPackageNames": ["cilium"],
+      "groupName": "cilium",
+      "groupSlug": "cilium"
     },
     {
       "description": "NetBird server chart and router client are upgraded together",
