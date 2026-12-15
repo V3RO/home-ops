@@ -1,0 +1,44 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: hygiene
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[pull_request, push]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+    pipelinesascode.tekton.dev/cancel-in-progress: "true"
+    pipelinesascode.tekton.dev/max-keep-runs: "20"
+spec:
+  timeouts:
+    pipeline: 15m
+  pipelineRef:
+    resolver: bundles
+    params:
+      - name: bundle
+        value: zot.schober.dev/tekton/pipeline/hygiene:v0.1.0
+      - name: name
+        value: hygiene
+      - name: kind
+        value: pipeline
+  params:
+    - name: url
+      value: http://forgejo-http.forgejo.svc.cluster.local:3000/{{ repo_owner }}/{{ repo_name }}.git
+    - name: revision
+      value: "{{ revision }}"
+    - name: event-type
+      value: "{{ event_type }}"
+    - name: target-branch
+      value: "{{ target_branch }}"
+    - name: before
+      value: "{{ body.before }}"
+    - name: git-auth-secret
+      value: "{{ git_auth_secret }}"
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          storageClassName: openebs-hostpath
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi

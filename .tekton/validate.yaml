@@ -130,8 +130,6 @@ spec:
                   value: v1.37.1
                 - name: KUBECONFORM_VERSION
                   value: v0.8.0
-                - name: GITLEAKS_VERSION
-                  value: v8.30.1
                 - name: YQ_VERSION
                   value: v4.54.1
               script: |
@@ -147,9 +145,6 @@ spec:
 
                 curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
                   | tar -xz -C /ci/bin kubeconform
-
-                curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION#v}_linux_x64.tar.gz" \
-                  | tar -xz -C /ci/bin gitleaks
 
                 curl -fsSLo /ci/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
 
@@ -216,47 +211,3 @@ spec:
                     -schema-location default -schema-location "$crds" \
                     /ci/state/rendered.yaml
                 done < /ci/state/kustomizations
-
-            - name: gitleaks
-              script: |
-                #!/bin/sh
-                set -eu -o pipefail
-                apk add --no-cache git >/dev/null
-
-                base="$(cat /ci/state/diff-base)"
-                head="$(git rev-parse HEAD)"
-                if [ "$base" = "$head" ]; then
-                  echo "No new commits to scan."
-                  exit 0
-                fi
-
-                gitleaks git --log-opts="${base}..${head}" --redact --no-banner --verbose
-
-            - name: yamllint
-              env:
-                - name: YAMLLINT_VERSION
-                  value: "1.37.1"
-              script: |
-                #!/bin/sh
-                set -eu -o pipefail
-
-                set --
-                while IFS= read -r file; do
-                  case "$file" in
-                    *.yaml | *.yml) ;;
-                    *) continue ;;
-                  esac
-                  case "$file" in
-                    */templates/* | */crds/*) continue ;;
-                  esac
-                  if [ -f "$file" ]; then set -- "$@" "$file"; fi
-                done < /ci/state/changed-files
-
-                if [ $# -eq 0 ]; then
-                  echo "No changed YAML files to lint."
-                  exit 0
-                fi
-
-                apk add --no-cache python3 py3-pip >/dev/null
-                pip install --quiet --no-cache-dir --root-user-action=ignore --break-system-packages "yamllint==${YAMLLINT_VERSION}"
-                yamllint -f parsable -c .yamllint.yml "$@"
