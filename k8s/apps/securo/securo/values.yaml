@@ -113,9 +113,8 @@ home-ops-cnpg-cluster-chart:
         cpu: "1"
         memory: 1Gi
   backup:
-    # 04:05 is the next free slot after affine (04:00); the rest of the
-    # cluster uses 03:05-03:55.
-    schedule: "0 5 4 * * *"
+    # 04:25 is the first free unique backup slot after coder (04:20).
+    schedule: "0 25 4 * * *"
     credentials:
       accessKeyIdRef: securo-backup-id
       secretAccessKeyRef: securo-backup-secret

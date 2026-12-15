@@ -133,5 +133,5 @@ home-ops-app-chart:
       owner: homeassistant
     backup:
       enabled: true
-      # The 03:00–03:55 slots are already taken by other CNPG clusters.
-      schedule: "0 0 4 * * *"
+      # 04:10 is the first free unique backup slot.
+      schedule: "0 10 4 * * *"

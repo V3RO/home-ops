@@ -204,9 +204,10 @@ backup path `s3://cnpg-backups/<release>/`.
   is a reason not to; CNPG handles replication and automatic failover itself,
   so a single node loss is survived. Don't enable synchronous replication
   with 2 instances; writes would block while the standby is down.
-- Databases are backed up nightly to versitygw. Existing clusters use
-  5-minute slots between `03:05` and `03:55`; pick an unused slot for a new app
-  rather than reusing or overlapping one.
+- Databases are backed up nightly to versitygw. Backup times use unique
+  5-minute slots starting at `03:05` with no fixed end; pick an unused slot
+  for a new app rather than reusing or overlapping one. A planned CI
+  conventions check will enforce slot uniqueness.
 - Each app gets its own versitygw account/keys (`<app>-backup-id` and
   `<app>-backup-secret`), not the shared root credentials. The credentials are
   managed through the `bitwarden-cnpg-secrets` ClusterSecretStore and generated

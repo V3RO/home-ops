@@ -75,7 +75,7 @@ spec:
         owner: netbird
       backup:
         enabled: true
-        schedule: "0 30 3 * * *"
+        schedule: "0 30 4 * * *"
         retentionPolicy: 14d
         objectStore:
           name: netbird-versitygw-store
