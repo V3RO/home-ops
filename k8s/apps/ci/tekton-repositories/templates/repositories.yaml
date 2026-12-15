@@ -19,5 +19,8 @@ spec:
     webhook_secret:
       name: forgejo-pac
       key: webhook.secret
+  settings:
+    forgejo:
+      comment_strategy: update
 ---
 {{- end }}

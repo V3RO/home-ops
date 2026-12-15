@@ -4,3 +4,4 @@ forgejo:
   owner: V3RO
 repositories:
   - name: home-ops
+  - name: tekton-catalog
