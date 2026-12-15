@@ -1,0 +1,262 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: validate
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[pull_request, push]"
+    pipelinesascode.tekton.dev/on-target-branch: "[main]"
+    pipelinesascode.tekton.dev/cancel-in-progress: "true"
+    pipelinesascode.tekton.dev/max-keep-runs: "20"
+spec:
+  timeouts:
+    pipeline: 30m
+  workspaces:
+    - name: source
+      emptyDir: {}
+  pipelineSpec:
+    workspaces:
+      - name: source
+    tasks:
+      - name: validate
+        workspaces:
+          - name: source
+        taskSpec:
+          workspaces:
+            - name: source
+          volumes:
+            - name: ci
+              emptyDir: {}
+          stepTemplate:
+            image: alpine:3.25.0
+            workingDir: $(workspaces.source.path)
+            env:
+              - name: PATH
+                value: /ci/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            volumeMounts:
+              - name: ci
+                mountPath: /ci
+            computeResources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+          steps:
+            - name: clone
+              env:
+                - name: GIT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: "{{ git_auth_secret }}"
+                      key: git-provider-token
+                - name: REPO_PATH
+                  value: "{{ repo_owner }}/{{ repo_name }}"
+                - name: REVISION
+                  value: "{{ revision }}"
+                - name: EVENT_TYPE
+                  value: "{{ event_type }}"
+                - name: TARGET_BRANCH
+                  value: "{{ target_branch }}"
+                - name: BEFORE
+                  value: "{{ body.before }}"
+              script: |
+                #!/bin/sh
+                set -eu -o pipefail
+                apk add --no-cache git >/dev/null
+
+                git init -q .
+                git fetch -q --no-tags \
+                  "http://git:${GIT_TOKEN}@forgejo-http.forgejo.svc.cluster.local:3000/${REPO_PATH}.git" \
+                  '+refs/heads/*:refs/remotes/origin/*' \
+                  '+refs/pull/*/head:refs/remotes/pull/*'
+                git checkout -q --detach "$REVISION"
+
+                if [ "$EVENT_TYPE" != "push" ]; then
+                  base="$(git merge-base "refs/remotes/origin/${TARGET_BRANCH}" HEAD)"
+                else
+                  base="$BEFORE"
+                  if [ -z "$base" ] || echo "$base" | grep -qE '^0+$' \
+                    || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+                    base="$(git rev-parse HEAD^ 2>/dev/null || git rev-list --max-parents=0 HEAD)"
+                  fi
+                fi
+
+                mkdir -p /ci/state
+                printf '%s\n' "$base" > /ci/state/diff-base
+                git diff --name-only "$base" HEAD > /ci/state/changed-files
+
+                : > /ci/state/charts
+                : > /ci/state/kustomizations
+                while IFS= read -r file; do
+                  [ -n "$file" ] || continue
+                  case "$file" in
+                    k8s/apps/* | k8s/infra/*)
+                      dir="$(dirname "$file")"
+                      while [ "$dir" != "." ] && [ "$dir" != "/" ]; do
+                        if [ -f "$dir/Chart.yaml" ]; then
+                          printf '%s\n' "$dir" >> /ci/state/charts
+                          break
+                        fi
+                        dir="$(dirname "$dir")"
+                      done
+                      ;;
+                  esac
+                  case "$file" in
+                    k8s/infra/* | k8s/bootstrap/*)
+                      dir="$(dirname "$file")"
+                      while [ "$dir" != "." ] && [ "$dir" != "/" ]; do
+                        if [ -f "$dir/kustomization.yaml" ]; then
+                          printf '%s\n' "$dir" >> /ci/state/kustomizations
+                          break
+                        fi
+                        dir="$(dirname "$dir")"
+                      done
+                      ;;
+                  esac
+                done < /ci/state/changed-files
+                sort -u -o /ci/state/charts /ci/state/charts
+                sort -u -o /ci/state/kustomizations /ci/state/kustomizations
+
+                echo "Base: $base"
+                echo "Changed files:"; sed 's/^/  /' /ci/state/changed-files
+                echo "Changed Helm charts:"; sed 's/^/  /' /ci/state/charts
+                echo "Changed Kustomizations:"; sed 's/^/  /' /ci/state/kustomizations
+
+            - name: install-tools
+              env:
+                - name: HELM_VERSION
+                  value: v4.3.1
+                - name: KUBECTL_VERSION
+                  value: v1.37.1
+                - name: KUBECONFORM_VERSION
+                  value: v0.8.0
+                - name: GITLEAKS_VERSION
+                  value: v8.30.1
+                - name: YQ_VERSION
+                  value: v4.54.1
+              script: |
+                #!/bin/sh
+                set -eu -o pipefail
+                apk add --no-cache curl >/dev/null
+                mkdir -p /ci/bin /tmp/helm
+
+                curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C /tmp/helm
+                install -m 0755 /tmp/helm/linux-amd64/helm /ci/bin/helm
+
+                curl -fsSLo /ci/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+
+                curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+                  | tar -xz -C /ci/bin kubeconform
+
+                curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION#v}_linux_x64.tar.gz" \
+                  | tar -xz -C /ci/bin gitleaks
+
+                curl -fsSLo /ci/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+
+                chmod 0755 /ci/bin/*
+
+            - name: helm-charts
+              script: |
+                #!/bin/sh
+                set -eu -o pipefail
+                if [ ! -s /ci/state/charts ]; then
+                  echo "No changed Helm charts."
+                  exit 0
+                fi
+
+                o='{'
+                crds="https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/${o}${o}.Group}}/${o}${o}.ResourceKind}}_${o}${o}.ResourceAPIVersion}}.json"
+
+                while IFS= read -r chart; do
+                  echo "--- Helm chart: $chart"
+                  helm dependency update "$chart"
+
+                  set --
+                  if [ -f "$chart/values.yaml" ]; then
+                    set -- "$@" -f "$chart/values.yaml"
+                  fi
+
+                  release="$(basename "$chart")"
+                  namespace="$(basename "$(dirname "$chart")")"
+
+                  if [ -f "$chart/helmrelease.yaml" ]; then
+                    yq -o=yaml '.spec.values // {}' "$chart/helmrelease.yaml" > /ci/state/helmrelease-values.yaml
+                    set -- "$@" -f /ci/state/helmrelease-values.yaml
+
+                    release_override="$(yq -r '.spec.releaseName // ""' "$chart/helmrelease.yaml")"
+                    namespace_override="$(yq -r '.spec.targetNamespace // ""' "$chart/helmrelease.yaml")"
+                    if [ -n "$release_override" ]; then release="$release_override"; fi
+                    if [ -n "$namespace_override" ]; then namespace="$namespace_override"; fi
+                  fi
+
+                  helm lint "$chart" "$@"
+                  helm template "$release" "$chart" --namespace "$namespace" "$@" > /ci/state/rendered.yaml
+
+                  kubeconform -strict -summary -ignore-missing-schemas \
+                    -schema-location default -schema-location "$crds" \
+                    /ci/state/rendered.yaml
+                done < /ci/state/charts
+
+            - name: kustomizations
+              script: |
+                #!/bin/sh
+                set -eu -o pipefail
+                if [ ! -s /ci/state/kustomizations ]; then
+                  echo "No changed Kustomizations."
+                  exit 0
+                fi
+
+                o='{'
+                crds="https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/${o}${o}.Group}}/${o}${o}.ResourceKind}}_${o}${o}.ResourceAPIVersion}}.json"
+
+                while IFS= read -r dir; do
+                  echo "--- Kustomization: $dir"
+                  kubectl kustomize "$dir" > /ci/state/rendered.yaml
+                  kubeconform -strict -summary -ignore-missing-schemas \
+                    -schema-location default -schema-location "$crds" \
+                    /ci/state/rendered.yaml
+                done < /ci/state/kustomizations
+
+            - name: gitleaks
+              script: |
+                #!/bin/sh
+                set -eu -o pipefail
+                apk add --no-cache git >/dev/null
+
+                base="$(cat /ci/state/diff-base)"
+                head="$(git rev-parse HEAD)"
+                if [ "$base" = "$head" ]; then
+                  echo "No new commits to scan."
+                  exit 0
+                fi
+
+                gitleaks git --log-opts="${base}..${head}" --redact --no-banner --verbose
+
+            - name: yamllint
+              env:
+                - name: YAMLLINT_VERSION
+                  value: "1.37.1"
+              script: |
+                #!/bin/sh
+                set -eu -o pipefail
+
+                set --
+                while IFS= read -r file; do
+                  case "$file" in
+                    *.yaml | *.yml) ;;
+                    *) continue ;;
+                  esac
+                  case "$file" in
+                    */templates/* | */crds/*) continue ;;
+                  esac
+                  if [ -f "$file" ]; then set -- "$@" "$file"; fi
+                done < /ci/state/changed-files
+
+                if [ $# -eq 0 ]; then
+                  echo "No changed YAML files to lint."
+                  exit 0
+                fi
+
+                apk add --no-cache python3 py3-pip >/dev/null
+                pip install --quiet --no-cache-dir --root-user-action=ignore --break-system-packages "yamllint==${YAMLLINT_VERSION}"
+                yamllint -f parsable -c .yamllint.yml "$@"
