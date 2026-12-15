@@ -65,7 +65,6 @@ spec:
       - name: versitygw
       - name: mealie
       - name: homepage
-      - name: paperless
       - name: zot
       - name: renovate-operator
       - name: forgejo
@@ -82,7 +81,6 @@ spec:
           istio.io/dataplane-mode: none
           pod-security.kubernetes.io/enforce: privileged
       - name: adguard
-      - name: actual
       - name: affine
       - name: immich
       - name: opengym
@@ -104,7 +102,6 @@ spec:
           pod-security.kubernetes.io/audit: privileged
           pod-security.kubernetes.io/warn: privileged
       - name: it-tools
-      - name: uptime-kuma
       - name: homeassistant
         labels:
           # Home Assistant uses host networking for multicast discovery and
@@ -126,11 +123,6 @@ spec:
           # so opt it into privileged instead of relaxing a shared namespace.
           # WARP tunnels over UDP to Cloudflare, so keep it out of the ambient mesh.
           istio.io/dataplane-mode: none
-          pod-security.kubernetes.io/enforce: privileged
-          pod-security.kubernetes.io/audit: privileged
-          pod-security.kubernetes.io/warn: privileged
-      - name: rancher
-        labels:
           pod-security.kubernetes.io/enforce: privileged
           pod-security.kubernetes.io/audit: privileged
           pod-security.kubernetes.io/warn: privileged
