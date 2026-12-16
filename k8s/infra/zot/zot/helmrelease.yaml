@@ -65,10 +65,45 @@ spec:
       mountConfig: true
       # Each upstream has a distinct local prefix for Talos mirrors. No
       # polling, upstream credentials or matching private repository paths.
+      # Preview only: audit Git and live pins against the logs before enabling
+      # deletion. Recent push/pull counts are not a deployed-version inventory.
       configFiles:
         config.json: |-
           {
-              "storage": { "rootDirectory": "/var/lib/registry" },
+              "storage": {
+                  "rootDirectory": "/var/lib/registry",
+                  "gc": true,
+                  "gcInterval": "6h",
+                  "gcDelay": "24h",
+                  "retention": {
+                      "dryRun": true,
+                      "delay": "48h",
+                      "policies": [
+                          {
+                              "repositories": ["docker.io/**", "ghcr.io/**", "quay.io/**", "registry.k8s.io/**", "lscr.io/**"],
+                              "deleteUntagged": true,
+                              "keepUntagged": {"pulledWithin": "720h", "pushedWithin": "720h"},
+                              "keepTags": [
+                                  {"mostRecentlyPulledCount": 2},
+                                  {"pulledWithin": "720h", "pushedWithin": "720h"}
+                              ]
+                          },
+                          {
+                              "repositories": ["charts/**", "tekton/**", "vert-sh/vert"],
+                              "deleteUntagged": true,
+                              "keepTags": [
+                                  {"mostRecentlyPushedCount": 3},
+                                  {"pulledWithin": "168h"},
+                                  {"patterns": ["^main$", "^latest$"]}
+                              ]
+                          },
+                          {
+                              "deleteUntagged": false,
+                              "keepTags": [{"patterns": [".*"]}]
+                          }
+                      ]
+                  }
+              },
               "log": { "level": "debug" },
               "extensions": {
                   "sync": {
