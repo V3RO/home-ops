@@ -21,8 +21,67 @@ spec:
     # Never uninstall adopted registry resources on a failed first install.
     strategy:
       name: RetryOnFailure
+  # Keep the immutable claim template during cutover. Only the init container
+  # reads Longhorn; the single StatefulSet pod stops before its replacement.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: zot
+            patch: |
+              - op: test
+                path: /spec/template/spec/containers/0/volumeMounts/0/mountPath
+                value: /var/lib/registry
+              - op: replace
+                path: /spec/template/spec/containers/0/volumeMounts/0
+                value:
+                  name: registry-iscsi
+                  mountPath: /var/lib/registry
+                  subPath: registry
   values:
     zot:
+      replicaCount: 1
+      initContainers:
+        - name: migrate-registry
+          image: debian:bookworm-slim
+          command: [sh, -ec]
+          args:
+            - |
+              cd /target
+              # Never replay Longhorn over newer registry writes after restart.
+              if [ -e registry ]; then
+                test -d registry && test ! -L registry || exit 1
+                test -f .zot-copy-verified
+                test -s registry/charts/home-ops-app-chart/index.json
+                echo 'Using previously migrated registry'
+                exit 0
+              fi
+              test "$(awk '$2 == "/target" {print $3}' /proc/mounts)" = xfs
+              for repo in charts/home-ops-app-chart charts/home-ops-cnpg-cluster-chart charts/home-ops-route-chart \
+                          tekton/pipeline/hygiene tekton/task/forgejo-pr-comment tekton/task/git-clone-pac \
+                          tekton/task/hygiene vert-sh/vert; do
+                test -s "/source/$repo/index.json" || { echo "Missing source index: $repo"; exit 1; }
+              done
+              # A failed attempt leaves only a staging directory. Publish the
+              # verified tree atomically, preserving hidden metadata and hardlinks.
+              stage=$(mktemp -d .zot-stage.XXXXXX)
+              cp -a /source/. "$stage/"
+              sync
+              diff -qr --no-dereference /source "$stage"
+              touch .zot-copy-verified
+              mv -T "$stage" registry
+              sync
+              echo 'Registry copy verified and published'
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: zot-pvc
+              mountPath: /source
+              readOnly: true
+            - name: registry-iscsi
+              mountPath: /target
       service:
         type: ClusterIP
       persistence: true
@@ -87,6 +146,9 @@ spec:
       mountSecret: true
       secretFiles: {}
       extraVolumes:
+        - name: registry-iscsi
+          persistentVolumeClaim:
+            claimName: zot-iscsi
         - name: ca-bundle
           configMap:
             name: ca-bundle

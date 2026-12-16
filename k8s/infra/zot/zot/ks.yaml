@@ -15,6 +15,7 @@ spec:
   dependsOn:
     - name: namespaces
     - name: longhorn
+    - name: zot-storage
     - name: external-secrets-config
     # Gateway depends on cloudflare-issuer, which distributes ca-bundle.
     - name: gateway
