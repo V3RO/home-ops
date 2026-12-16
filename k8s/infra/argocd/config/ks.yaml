@@ -20,3 +20,5 @@ spec:
   dependsOn:
     # ApplicationSet CRD comes from the argo-cd chart
     - name: argo
+    # App charts resolve OCI dependencies from the registry during bootstrap.
+    - name: zot

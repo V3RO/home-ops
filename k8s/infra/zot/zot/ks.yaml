@@ -4,8 +4,6 @@ metadata:
   name: zot
   namespace: flux-system
 spec:
-  # Do not adopt until the Argo Application has been removed non-cascading.
-  suspend: true
   interval: 10m
   retryInterval: 1m
   timeout: 10m
