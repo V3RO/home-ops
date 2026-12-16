@@ -121,6 +121,85 @@ spec:
               readOnlyRootFilesystem: true
               capabilities:
                 drop: [ALL]
+          # Metrics the existing scrapes cannot produce: kubelet Prometheus
+          # metrics lack runtime/imagefs bytes, KSM has no PV phase-transition
+          # timestamp, and Longhorn omits settings/orphans. Binds to localhost
+          # only; scraped via the storage-summary job.
+          storage-summary:
+            image: python:3.13-alpine
+            command: [python, -B, -c]
+            args:
+              - |
+                import datetime
+                import json
+                import ssl
+                from http.server import BaseHTTPRequestHandler, HTTPServer
+                from pathlib import Path
+                from urllib.request import Request, urlopen
+
+                sa = Path('/var/run/secrets/kubernetes.io/serviceaccount')
+                ctx = ssl.create_default_context(cafile=str(sa / 'ca.crt'))
+                lh = '/apis/longhorn.io/v1beta2/namespaces/longhorn-system/'
+
+                def get(path):
+                    token = (sa / 'token').read_text().strip()
+                    req = Request('https://kubernetes.default.svc' + path, headers={'Authorization': 'Bearer ' + token})
+                    with urlopen(req, context=ctx, timeout=5) as response:
+                        return json.load(response)
+
+                def collect():
+                    for setting, name in [('storage-over-provisioning-percentage', 'overprovision'), ('storage-minimal-available-percentage', 'min_available')]:
+                        percent = int(get(lh + 'settings/' + setting)['value'])
+                        yield f'homelab_longhorn_{name}_ratio {percent / 100}'
+                    orphans = get(lh + 'orphans')['items']
+                    for item in get('/api/v1/nodes')['items']:
+                        node = item['metadata']['name']
+                        count = sum(o['spec']['nodeID'] == node and o['spec']['orphanType'] == 'replica' for o in orphans)
+                        yield f'homelab_longhorn_orphans{{node="{node}"}} {count}'
+                        try:
+                            runtime = get(f'/api/v1/nodes/{node}/proxy/stats/summary')['node']['runtime']
+                            yield f'homelab_runtime_image_fs_used_bytes{{node="{node}"}} {runtime["imageFs"]["usedBytes"]}'
+                        except (OSError, KeyError, ValueError):
+                            continue  # A down node must not hide the remaining nodes' metrics.
+                    for item in get('/api/v1/persistentvolumes')['items']:
+                        status = item['status']
+                        if status['phase'] == 'Released' and status.get('lastPhaseTransitionTime'):
+                            ts = datetime.datetime.fromisoformat(status['lastPhaseTransitionTime']).timestamp()
+                            name = item['metadata']['name']
+                            yield f'homelab_pv_released_timestamp_seconds{{persistentvolume="{name}"}} {ts}'
+
+                class Handler(BaseHTTPRequestHandler):
+                    def do_GET(self):
+                        if self.path != '/metrics':
+                            return self.send_error(404)
+                        try:
+                            data = ('\n'.join(collect()) + '\n').encode()
+                        except (OSError, ValueError, KeyError) as exc:
+                            print(f'Storage metrics unavailable: {exc}', flush=True)
+                            return self.send_error(503)
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'text/plain; version=0.0.4')
+                        self.end_headers()
+                        self.wfile.write(data)
+
+                    def log_message(self, *args):
+                        pass
+
+                HTTPServer(('127.0.0.1', 9836), Handler).serve_forever()
+            resources:
+              requests:
+                cpu: 5m
+                memory: 24Mi
+              limits:
+                cpu: 100m
+                memory: 96Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 65534
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
 
         # Alloy scrapes prometheus.io/scrape-annotated pods and remote-writes
         # them to /api/v1/write; without the receiver those writes get a 404
@@ -491,6 +570,27 @@ spec:
                   action: replace
                   target_label: pod_name
 
+            - job_name: longhorn
+              kubernetes_sd_configs:
+                - role: pod
+                  namespaces: {names: [longhorn-system]}
+              relabel_configs:
+                - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_phase]
+                  action: keep
+                  regex: 'longhorn-manager;manager;Running'
+                - source_labels: [__meta_kubernetes_pod_node_name]
+                  target_label: manager_node
+              metric_relabel_configs:
+                - source_labels: [__name__]
+                  action: keep
+                  regex: 'longhorn_(node_storage_.*|disk_health_attribute_raw|replica_(info|state)|volume_(actual_size_bytes|capacity_bytes|last_backup_at|robustness)|backup_target_status)'
+
+            - job_name: storage-summary
+              scrape_interval: 2m
+              scrape_timeout: 45s
+              static_configs:
+                - targets: ['127.0.0.1:9836']
+
         # Recording rule expected by the CNPG dashboard's CPU panels. The
         # cAdvisor metrics come from the kubernetes-nodes-cadvisor job.
         recording_rules.yml:
@@ -500,3 +600,51 @@ spec:
                 - record: node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate
                   expr: sum by (namespace, pod, container) (irate(container_cpu_usage_seconds_total{job="kubernetes-nodes-cadvisor", image!="", container!=""}[5m]))
 
+            - name: storage
+              # 1m matches the node-exporter scrape cadence so derivative and
+              # predict_linear panels (growth, time-to-full) sample correctly.
+              interval: 1m
+              rules:
+                - record: storage:node_capacity_bytes
+                  expr: 'max by(node) (node_filesystem_size_bytes{job="node-exporter",mountpoint="/var"})'
+                - record: storage:node_free_bytes
+                  expr: 'max by(node) (node_filesystem_avail_bytes{job="node-exporter",mountpoint="/var"})'
+                - record: storage:node_used_ratio
+                  expr: '1 - storage:node_free_bytes / storage:node_capacity_bytes'
+                - record: storage:lh_budget_bytes
+                  expr: '(max by(node) (longhorn_node_storage_capacity_bytes) - max by(node) (longhorn_node_storage_reservation_bytes)) * scalar(homelab_longhorn_overprovision_ratio)'
+                - record: storage:lh_scheduled_bytes
+                  expr: 'max by(node) (longhorn_node_storage_scheduled_bytes)'
+                - record: storage:lh_scheduled_ratio
+                  expr: 'storage:lh_scheduled_bytes / storage:lh_budget_bytes'
+                - record: storage:lh_bound_bytes
+                  expr: 'label_replace(max by(persistentvolume) (kube_persistentvolume_capacity_bytes) and on(persistentvolume) (kube_persistentvolume_status_phase{phase="Bound"} == 1) and on(persistentvolume) kube_persistentvolume_info{storageclass="longhorn"}, "volume", "$1", "persistentvolume", "(.+)")'
+                - record: storage:lh_actual_bytes
+                  expr: 'max by(volume) (longhorn_volume_actual_size_bytes) and on(volume) storage:lh_bound_bytes'
+                - record: storage:lh_running_replicas
+                  expr: 'max by(node,volume,replica) (longhorn_replica_state{state="running"} == 1) and on(volume) storage:lh_bound_bytes'
+                - record: storage:lh_local_bytes
+                  expr: 'sum by(node) (storage:lh_running_replicas * on(volume) group_left storage:lh_actual_bytes)'
+                - record: storage:lh_retained_bytes
+                  expr: 'sum by(node) (max by(node,volume,replica) (longhorn_replica_info) * on(volume) group_left label_replace(max by(persistentvolume) (kube_persistentvolume_capacity_bytes) and on(persistentvolume) (kube_persistentvolume_status_phase{phase="Released"} == 1), "volume", "$1", "persistentvolume", "(.+)"))'
+                # With two replicas and three hosts each survivor must fit all
+                # bound volumes, plus the retained replicas already on that host.
+                - record: storage:lh_n1_schedule_bytes
+                  expr: 'storage:lh_budget_bytes - (storage:lh_retained_bytes or 0 * storage:lh_budget_bytes) - scalar(sum(storage:lh_bound_bytes))'
+                # Only credit one local copy per volume against rebuild cost.
+                - record: storage:lh_distinct_local_bytes
+                  expr: 'sum by(node) (max by(node,volume) (storage:lh_running_replicas) * on(volume) group_left storage:lh_actual_bytes)'
+                # Leave the minimum free space intact. Suppress the estimate
+                # when a bound volume is missing its actual-size metric.
+                - record: storage:lh_n1_physical_bytes
+                  expr: '(storage:node_free_bytes - storage:node_capacity_bytes * scalar(homelab_longhorn_min_available_ratio) - scalar(sum(storage:lh_actual_bytes)) + (storage:lh_distinct_local_bytes or 0 * storage:node_capacity_bytes)) and on() (count(storage:lh_actual_bytes) == count(storage:lh_bound_bytes))'
+                - record: storage:pvc_requested_bytes
+                  expr: 'max by(namespace,persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes) * on(namespace,persistentvolumeclaim) group_left(storageclass) max by(namespace,persistentvolumeclaim,storageclass) (kube_persistentvolumeclaim_info{storageclass!="truenas-nfs-media"})'
+                - record: storage:pvc_capacity_bytes
+                  expr: 'max by(namespace,persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes) <= on(namespace,persistentvolumeclaim) group_left(storageclass) (1.05 * storage:pvc_requested_bytes)'
+                - record: storage:pvc_used_bytes
+                  expr: 'max by(namespace,persistentvolumeclaim) (kubelet_volume_stats_used_bytes) * on(namespace,persistentvolumeclaim) group_left(storageclass) (storage:pvc_capacity_bytes > bool 0)'
+                - record: storage:pvc_used_ratio
+                  expr: 'storage:pvc_used_bytes / (storage:pvc_capacity_bytes > 0)'
+                - record: storage:cnpg_instance
+                  expr: 'max by(namespace,pod,db_cluster,node) (label_replace(cnpg_collector_up, "db_cluster", "$1", "cluster", "(.+)") * on(namespace,pod) group_left(node) max by(namespace,pod,node) (kube_pod_info{node!=""}))'

@@ -1,0 +1,53 @@
+# The prometheus-server ClusterRole already covers nodes and nodes/proxy;
+# these grants add only what the storage-summary sidecar is missing.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: prometheus-storage-summary
+  namespace: longhorn-system
+rules:
+  - apiGroups: ["longhorn.io"]
+    resources: ["settings"]
+    resourceNames:
+      - storage-over-provisioning-percentage
+      - storage-minimal-available-percentage
+    verbs: ["get"]
+  - apiGroups: ["longhorn.io"]
+    resources: ["orphans"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: prometheus-storage-summary
+  namespace: longhorn-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: prometheus-storage-summary
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-server
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus-storage-summary
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus-storage-summary
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus-storage-summary
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-server
+    namespace: {{ .Release.Namespace }}

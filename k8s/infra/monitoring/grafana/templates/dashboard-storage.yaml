@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-storage
+  namespace: {{ .Release.Namespace }}
+data:
+  storage.json: |-
+{{ .Files.Get "dashboards/storage.json" | indent 4 }}

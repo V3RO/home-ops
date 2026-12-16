@@ -1,0 +1,90 @@
+# Grafana-managed storage alert rules, rendered into the grafana-storage-alerts
+# ConfigMap by templates/storage-alerts.yaml. expr is evaluated as an instant
+# query against Prometheus (direct); the B threshold condition fires it when > 0.
+- name: NodeStorageHigh
+  severity: warning
+  duration: 30m
+  expr: '(storage:node_used_ratio > bool 0.70) unless (storage:node_used_ratio > 0.80)'
+  summary: 'Node {{ $labels.node }} /var filesystem above 70% full'
+- name: NodeStorageCritical
+  severity: critical
+  duration: 15m
+  expr: 'storage:node_used_ratio > bool 0.80'
+  summary: 'Node {{ $labels.node }} /var filesystem above 80% full'
+- name: LonghornSchedulingCapacityHigh
+  severity: warning
+  duration: 15m
+  expr: '(storage:lh_scheduled_ratio > bool 0.75) unless (storage:lh_scheduled_ratio > 0.85)'
+  summary: 'Longhorn scheduled storage above 75% of the overprovisioned budget on {{ $labels.node }}'
+- name: LonghornSchedulingCapacityCritical
+  slug: lh-scheduling-critical
+  severity: critical
+  duration: 15m
+  expr: 'storage:lh_scheduled_ratio > bool 0.85'
+  summary: 'Longhorn scheduled storage above 85% of the overprovisioned budget on {{ $labels.node }}'
+- name: LonghornInsufficientFailoverCapacity
+  severity: warning
+  duration: 10m
+  slug: lh-failover-headroom
+  expr: '(storage:lh_n1_schedule_bytes < bool 0) + (storage:lh_n1_physical_bytes < bool 0 or 0 * storage:lh_n1_schedule_bytes)'
+  summary: 'A surviving node cannot absorb a node failure (negative scheduling or physical rebuild headroom on {{ $labels.node }})'
+- name: LonghornReplicaColocation
+  severity: critical
+  duration: 5m
+  expr: 'count by(volume,node) (storage:lh_running_replicas) > bool 1'
+  summary: 'Volume {{ $labels.volume }} has multiple replicas on {{ $labels.node }}'
+- name: LonghornVolumeDegraded
+  severity: warning
+  duration: 10m
+  expr: 'longhorn_volume_robustness{state="degraded"} == bool 1'
+  summary: 'Longhorn volume {{ $labels.volume }} is degraded'
+- name: LonghornVolumeFaulted
+  severity: critical
+  duration: 0s
+  expr: 'longhorn_volume_robustness{state="faulted"} == bool 1'
+  summary: 'Longhorn volume {{ $labels.volume }} is faulted'
+- name: LonghornBackupMissing
+  severity: warning
+  duration: 15m
+  expr: '(time() - (longhorn_volume_last_backup_at > 0) > bool 93600) and on(volume) storage:lh_bound_bytes'
+  summary: 'Longhorn volume {{ $labels.volume }} has no successful backup in over 26h'
+- name: LonghornFirstBackupMissing
+  severity: warning
+  duration: 26h
+  expr: '((longhorn_volume_last_backup_at{pvc!="immich-ml-cache"} == bool 0) and on(volume) storage:lh_bound_bytes) and on() (max(longhorn_backup_target_status{condition="available"}) == 1)'
+  summary: 'No initial backup of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} after 26h with an available target'
+- name: LonghornBackupTargetUnavailable
+  severity: warning
+  duration: 15m
+  expr: 'max by(backup_target) (longhorn_backup_target_status{condition="unavailable"})'
+  summary: 'Longhorn backup target {{ $labels.backup_target }} is unavailable'
+- name: PersistentVolumeAlmostFull
+  severity: warning
+  duration: 15m
+  expr: '(storage:pvc_used_ratio > bool 0.75) unless (storage:pvc_used_ratio > 0.90)'
+  summary: 'PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} above 75% full'
+- name: PersistentVolumeFull
+  severity: critical
+  duration: 15m
+  expr: 'storage:pvc_used_ratio > bool 0.90'
+  summary: 'PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} above 90% full'
+- name: PersistentVolumeReleased
+  severity: warning
+  duration: 5m
+  expr: '(time() - homelab_pv_released_timestamp_seconds > bool 604800) and on(persistentvolume) kube_persistentvolume_info{storageclass!="truenas-nfs-media"}'
+  summary: 'PV {{ $labels.persistentvolume }} has been Released for over 7 days; review retention before cleanup'
+- name: CNPGInstanceColocation
+  severity: critical
+  duration: 5m
+  expr: 'count by(namespace,db_cluster,node) (storage:cnpg_instance) > bool 1'
+  summary: 'CNPG cluster {{ $labels.db_cluster }} has multiple instances on {{ $labels.node }}'
+- name: StoragePredictedExhaustion
+  severity: warning
+  duration: 1h
+  expr: '(predict_linear(storage:node_free_bytes[12h],1209600) < bool 0) and (count_over_time(storage:node_free_bytes[12h]) >= 360)'
+  summary: 'Node {{ $labels.node }} /var filesystem predicted to fill within 14 days'
+- name: StorageMetricsMissing
+  severity: warning
+  duration: 10m
+  expr: '(storage:node_capacity_bytes unless on(node) storage:lh_budget_bytes) or (storage:node_capacity_bytes unless on(node) homelab_runtime_image_fs_used_bytes) or absent(storage:node_capacity_bytes) or absent(storage:pvc_requested_bytes) or absent(storage:cnpg_instance) or (up{job="storage-summary"} == bool 0) or (max by(node) (kube_node_info) unless on(node) storage:node_capacity_bytes) or (storage:lh_bound_bytes unless on(volume) storage:lh_actual_bytes)'
+  summary: 'Storage monitoring inputs missing (node-exporter, Longhorn, storage-summary or CNPG metrics)'

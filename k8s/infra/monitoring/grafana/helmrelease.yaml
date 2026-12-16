@@ -133,6 +133,14 @@ spec:
           provider:
             folder: CloudNativePG
             allowUiUpdates: true
+        # Grafana-managed alerts (Alertmanager is disabled in the Prometheus
+        # release; provisioned alert ConfigMaps carry grafana_alert=1).
+        alerts:
+          enabled: true
+          label: grafana_alert
+          labelValue: "1"
+          searchNamespace: monitoring
+          resource: configmap
 
       # Configure Istio dashboards
       dashboardProviders:
@@ -171,10 +179,19 @@ spec:
               editable: true
               options:
                 path: /var/lib/grafana/dashboards/observability
+            - name: 'storage'
+              orgId: 1
+              folder: 'Storage'
+              type: file
+              disableDeletion: false
+              editable: true
+              options:
+                path: /var/lib/grafana/dashboards/storage
 
       dashboardsConfigMaps:
         minecraft: grafana-dashboard-minecraft
         observability: grafana-dashboard-observability
+        storage: grafana-dashboard-storage
 
       dashboards:
         kubernetes:
