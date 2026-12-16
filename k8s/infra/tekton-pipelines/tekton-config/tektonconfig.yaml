@@ -33,3 +33,6 @@ spec:
     kubernetes:
       pipelinesAsCode:
         enable: true
+        settings:
+          # Links PR comments and commit statuses to the run in the dashboard.
+          tekton-dashboard-url: https://tekton.schober.dev
