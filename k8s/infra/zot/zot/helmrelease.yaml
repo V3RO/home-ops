@@ -47,15 +47,6 @@ spec:
       replicaCount: 1
       podLabels:
         app.kubernetes.io/component: registry
-      # RWO still permits two writers on one node. Wait for the old pod to
-      # leave the cluster-wide homelab region before mounting the same data.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: topology.kubernetes.io/region
-              labelSelector:
-                matchLabels:
-                  statefulset.kubernetes.io/pod-name: zot-0
       # Do not start an empty registry if the NAS claim is replaced.
       initContainers:
         - name: check-registry
@@ -72,12 +63,64 @@ spec:
         create: false
         name: zot-iscsi
       mountConfig: true
+      # Each upstream has a distinct local prefix for Talos mirrors. No
+      # polling, upstream credentials or matching private repository paths.
       configFiles:
         config.json: |-
           {
               "storage": { "rootDirectory": "/var/lib/registry" },
               "log": { "level": "debug" },
               "extensions": {
+                  "sync": {
+                      "enable": true,
+                      "registries": [
+                          {
+                              "urls": ["https://registry-1.docker.io"],
+                              "onDemand": true,
+                              "stream": true,
+                              "tlsVerify": true,
+                              "manifestCheckInterval": "5m",
+                              "manifestCheckTimeout": "10s",
+                              "content": [{"prefix": "**", "destination": "/docker.io"}]
+                          },
+                          {
+                              "urls": ["https://ghcr.io"],
+                              "onDemand": true,
+                              "stream": true,
+                              "tlsVerify": true,
+                              "manifestCheckInterval": "5m",
+                              "manifestCheckTimeout": "10s",
+                              "content": [{"prefix": "**", "destination": "/ghcr.io"}]
+                          },
+                          {
+                              "urls": ["https://quay.io"],
+                              "onDemand": true,
+                              "stream": true,
+                              "tlsVerify": true,
+                              "manifestCheckInterval": "5m",
+                              "manifestCheckTimeout": "10s",
+                              "content": [{"prefix": "**", "destination": "/quay.io"}]
+                          },
+                          {
+                              "urls": ["https://registry.k8s.io"],
+                              "onDemand": true,
+                              "stream": true,
+                              "tlsVerify": true,
+                              "manifestCheckInterval": "5m",
+                              "manifestCheckTimeout": "10s",
+                              "content": [{"prefix": "**", "destination": "/registry.k8s.io"}]
+                          },
+                          {
+                              "urls": ["https://lscr.io"],
+                              "onDemand": true,
+                              "stream": true,
+                              "tlsVerify": true,
+                              "manifestCheckInterval": "5m",
+                              "manifestCheckTimeout": "10s",
+                              "content": [{"prefix": "**", "destination": "/lscr.io"}]
+                          }
+                      ]
+                  },
                   "search": {
                       "enable": true
                   },
