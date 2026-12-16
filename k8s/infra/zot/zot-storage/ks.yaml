@@ -1,0 +1,18 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: zot-storage
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./k8s/infra/zot/zot-storage
+  prune: true
+  wait: true
+  dependsOn:
+    - name: namespaces
+    - name: democratic-csi-iscsi
