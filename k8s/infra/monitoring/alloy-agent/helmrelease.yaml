@@ -1,0 +1,216 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy-agent
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 10m
+  chart:
+    spec:
+      chart: ./k8s/infra/monitoring/alloy-agent
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: alloy-agent
+  targetNamespace: monitoring
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    # Cutover: pod-log tailing moves from the central Alloy Deployment to
+    # this node-local DaemonSet; install after the existing Deployment.
+    - name: alloy
+      namespace: flux-system
+  values:
+    alloy:
+      crds:
+        create: false
+      rbac:
+        create: false
+      service:
+        enabled: false
+      controller:
+        type: daemonset
+        tolerations:
+          - key: node-role.kubernetes.io/control-plane
+            operator: Exists
+            effect: NoSchedule
+        volumes:
+          extra:
+            - name: pod-logs
+              hostPath:
+                path: /var/log/pods
+                type: Directory
+            - name: positions
+              hostPath:
+                path: /var/lib/alloy-agent
+                type: DirectoryOrCreate
+      alloy:
+        storagePath: /var/lib/alloy-agent
+        mounts:
+          extra:
+            - name: pod-logs
+              mountPath: /var/log/pods
+              readOnly: true
+            - name: positions
+              mountPath: /var/lib/alloy-agent
+        # UID 0 is needed to read root-owned pod log files and to write the
+        # positions file on the host.
+        securityContext:
+          runAsUser: 0
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        configMap:
+          content: |
+            // The chart sets HOSTNAME from spec.nodeName.
+            discovery.kubernetes "pod_logs" {
+              role = "pod"
+              selectors {
+                role  = "pod"
+                field = "spec.nodeName=" + sys.env("HOSTNAME")
+              }
+            }
+
+            // Relabel pod logs so Loki queries can use Kubernetes metadata
+            discovery.relabel "pod_logs" {
+              targets = discovery.kubernetes.pod_logs.targets
+
+              rule {
+                source_labels = ["__meta_kubernetes_namespace"]
+                action        = "replace"
+                target_label  = "namespace"
+              }
+
+              rule {
+                source_labels = ["__meta_kubernetes_pod_name"]
+                action        = "replace"
+                target_label  = "pod"
+              }
+
+              rule {
+                source_labels = ["__meta_kubernetes_pod_container_name"]
+                action        = "replace"
+                target_label  = "container"
+              }
+
+              rule {
+                source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+                action        = "replace"
+                target_label  = "app"
+              }
+
+              rule {
+                source_labels = ["app", "__meta_kubernetes_pod_label_app"]
+                action        = "replace"
+                target_label  = "app"
+                regex         = ";(.+)"
+                replacement   = "$1"
+              }
+
+              rule {
+                source_labels = ["app"]
+                action        = "replace"
+                target_label  = "service_name"
+              }
+
+              rule {
+                source_labels = ["service_name", "__meta_kubernetes_pod_container_name"]
+                action        = "replace"
+                target_label  = "service_name"
+                regex         = ";(.+)"
+                replacement   = "$1"
+              }
+
+              rule {
+                source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+                action        = "replace"
+                target_label  = "job"
+                separator     = "/"
+              }
+
+              rule {
+                source_labels = ["__meta_kubernetes_pod_node_name"]
+                action        = "replace"
+                target_label  = "node"
+              }
+
+              rule {
+                action       = "replace"
+                target_label = "cluster"
+                replacement  = "homelab"
+              }
+
+              rule {
+                source_labels = ["__meta_kubernetes_pod_uid"]
+                action        = "replace"
+                target_label  = "__tmp_log_uid"
+              }
+
+              // Static control-plane logs use the config hash, not the mirror pod UID.
+              rule {
+                source_labels = ["__meta_kubernetes_pod_annotation_kubernetes_io_config_hash"]
+                action        = "replace"
+                regex         = "(.+)"
+                target_label  = "__tmp_log_uid"
+              }
+
+              rule {
+                source_labels = ["namespace", "pod", "__tmp_log_uid", "container"]
+                action        = "replace"
+                regex         = "(.+);(.+);(.+);(.+)"
+                replacement   = "/var/log/pods/${1}_${2}_${3}/${4}/*.log"
+                target_label  = "__path__"
+              }
+
+              rule {
+                action = "labeldrop"
+                regex  = "__meta_.*|__address__|__tmp_log_uid"
+              }
+            }
+
+            local.file_match "pod_logs" {
+              path_targets = discovery.relabel.pod_logs.output
+              sync_period  = "5s"
+            }
+
+            loki.source.file "pod_logs" {
+              targets    = local.file_match.pod_logs.targets
+              forward_to = [loki.process.pod_logs.receiver]
+            }
+
+            loki.process "pod_logs" {
+              stage.cri {}
+              // Temporary cutover guard: bound replay on nodes without positions.
+              // Remove after all nodes have checkpointed. Tailing from EOF would lose startup logs.
+              stage.drop {
+                older_than          = "10m"
+                drop_counter_reason = "cutover_backfill"
+              }
+              stage.label_drop {
+                values = ["filename"]
+              }
+              forward_to = [loki.write.default.receiver]
+            }
+
+            loki.write "default" {
+              endpoint {
+                url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+              }
+            }

@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ./alloy/ks.yaml
+  - ./alloy-agent/ks.yaml
   - ./grafana/ks.yaml
   - ./loki/ks.yaml
   - ./prometheus/ks.yaml

@@ -1,0 +1,27 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: alloy-agent
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./k8s/infra/monitoring/alloy-agent
+  prune: true
+  dependsOn:
+    - name: namespaces
+    # tailer ships to Loki only
+    - name: loki
+    # cutover: the central Alloy Deployment hands pod-log tailing to this
+    # DaemonSet, so it must be installed first
+    - name: alloy
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: alloy-agent
+      namespace: flux-system

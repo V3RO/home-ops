@@ -1,0 +1,9 @@
+apiVersion: v2
+name: alloy-agent
+version: 0.1.0
+description: "Grafana Alloy node agent (pod log tailing)"
+type: application
+dependencies:
+  - name: alloy
+    repository: https://grafana.github.io/helm-charts
+    version: 0.12.6
