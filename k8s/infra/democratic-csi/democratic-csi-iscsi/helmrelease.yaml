@@ -89,8 +89,10 @@ spec:
         hostPID: true
         driver:
           extraEnv:
+            # Talos 1.14 sandboxd hides iscsid from hostPID pods. Use the
+            # installed iscsiadm directly instead of searching for its PID.
             - name: ISCSIADM_HOST_STRATEGY
-              value: nsenter
+              value: chroot
             - name: ISCSIADM_HOST_PATH
               value: /usr/local/sbin/iscsiadm
           iscsiDirHostPath: /var/iscsi
@@ -100,4 +102,3 @@ spec:
         tolerations:
           - key: node-role.kubernetes.io/control-plane
             effect: NoSchedule
-
