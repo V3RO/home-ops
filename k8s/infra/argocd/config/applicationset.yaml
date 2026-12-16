@@ -11,6 +11,9 @@ spec:
         revision: main
         directories:
           - path: k8s/apps/*/*
+          # Keep the chart in Git for rollback until Flux adopts the registry.
+          - path: k8s/apps/zot/zot
+            exclude: true
   # Temporary Zot handoff: keep serving the existing resources when the
   # generator stops discovering this Application. Verify before moving it.
   templatePatch: |
