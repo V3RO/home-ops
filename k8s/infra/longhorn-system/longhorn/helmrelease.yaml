@@ -50,7 +50,8 @@ spec:
         # volume does not stay stuck in "attaching" state.
         autoDeletePodWhenVolumeDetachedUnexpectedly: true
 
-        nodeDrainPolicy: always-allow
+        # Never voluntarily drain the last healthy copy of a volume.
+        nodeDrainPolicy: block-if-contains-last-replica
 
         # Force-delete pods stranded on a down node so their RWO volume can
         # detach and reattach elsewhere. Without this (default: do-nothing)
@@ -66,9 +67,10 @@ spec:
         # Orphaned replicas stay available for manual recovery via the UI.
         orphanResourceAutoDeletion: false
 
-        # Allow replica re-placement co-located with the primary as a fallback
-        # (required to rebuild a second replica while a node is down).
-        replicaSoftAntiAffinity: true
+        # Two replicas on one SSD cannot survive a host failure. Prefer a
+        # degraded volume to false redundancy when no other host is eligible.
+        replicaSoftAntiAffinity: false
+        replicaAutoBalance: best-effort
 
         concurrentAutomaticEngineUpgradePerNodeLimit: 1
 
