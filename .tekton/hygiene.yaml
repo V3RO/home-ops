@@ -36,7 +36,7 @@ spec:
     - name: source
       volumeClaimTemplate:
         spec:
-          storageClassName: openebs-hostpath
+          storageClassName: openebs-hostpath-ephemeral
           accessModes:
             - ReadWriteOnce
           resources:
