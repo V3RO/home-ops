@@ -160,6 +160,11 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: coderClientSecret
+          - name: AUTHENTIK_RADAR_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret
+                key: radarClientSecret
           - name: AUTHENTIK_EMAIL__HOST
             valueFrom:
               secretKeyRef:
@@ -249,6 +254,7 @@ spec:
           - blueprint-homarr
           - blueprint-tubehaus
           - blueprint-coder
+          - blueprint-radar
           - blueprint-valkey-admin
           - blueprint-thanos
           - blueprint-thanos-bucket
@@ -873,6 +879,26 @@ spec:
               metaLaunchUrl: https://coder.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/coder.svg
             access: admin
+          - name: radar
+            provider:
+              kind: oauth2
+              name: Radar
+              clientId: radar
+              clientSecretEnv: AUTHENTIK_RADAR_CLIENT_SECRET
+              grantTypes:
+                - authorization_code
+                - refresh_token
+              includeGroups: true
+              assertEmailVerified: true
+              redirectUris:
+                - url: https://radar.schober.dev/auth/callback
+                  matchingMode: strict
+            application:
+              name: Radar
+              slug: radar
+              metaLaunchUrl: https://radar.schober.dev
+              icon: https://radarhq.io/radar/icon-512.png
+            access: admin
 
     postgres:
       imageName: ghcr.io/cloudnative-pg/postgresql:18.1
@@ -914,6 +940,7 @@ spec:
         homarrClientSecret: authentik-homarr-client-secret
         tubehausClientSecret: authentik-tubehaus-client-secret
         coderClientSecret: authentik-coder-client-secret
+        radarClientSecret: authentik-radar-client-secret
         userPasswords:
           - username: V3RO
             bitwardenItem: authentik-user-v3ro-password

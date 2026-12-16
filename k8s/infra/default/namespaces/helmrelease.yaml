@@ -179,3 +179,9 @@ spec:
       - name: ci
         labels:
           istio.io/dataplane-mode: none
+      # Radar serves long-lived SSE/WebSocket/MCP streams. Keep it out of the
+      # ambient mesh so streaming traffic goes straight from the Gateway to the
+      # pod and is governed by the CiliumNetworkPolicy instead.
+      - name: radar
+        labels:
+          istio.io/dataplane-mode: none

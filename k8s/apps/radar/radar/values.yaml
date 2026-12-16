@@ -1,0 +1,102 @@
+radar:
+  replicaCount: 1
+
+  httpRoute:
+    enabled: true
+    hostnames:
+      - radar.schober.dev
+    parentRefs:
+      - name: internal-gateway
+        namespace: istio-ingress-internal
+        sectionName: https
+
+  timeline:
+    storage: postgres
+    retention: 168h
+    postgres:
+      existingSecret: radar-timeline-db
+      secretKey: dsn
+
+  auth:
+    mode: oidc
+    existingSecret: radar-auth
+    existingSecretKey: auth-secret
+    cookieTTL: 12h
+    oidc:
+      issuerURL: https://auth.schober.dev/application/o/radar/
+      clientID: radar
+      existingSecret: radar-oidc
+      clientSecretKey: client-secret
+      redirectURL: https://radar.schober.dev/auth/callback
+      groupsClaim: groups
+      enablePKCE: true
+
+  mcp:
+    enabled: true
+    oauth:
+      enabled: true
+
+  rbac:
+    podLogs: true
+    podExec: true
+    helm: true
+
+  usageReporting:
+    enabled: false
+  hideCloudHints: true
+
+radar-agents:
+  fullnameOverride: radar-agents
+  replicaCount: 1
+
+  # No auth: reachability is enforced only by the CiliumNetworkPolicy, while
+  # read-only MCP and no Secret access limit the blast radius for agents.
+  auth:
+    mode: none
+
+  ingress:
+    enabled: false
+  httpRoute:
+    enabled: false
+
+  mcp:
+    enabled: true
+    oauth:
+      enabled: false
+
+  rbac:
+    secretAccess: none
+    # Traffic integrations read credential-bearing Secrets, so the chart
+    # requires this to stay off with secretAccess=none.
+    traffic: false
+    podExec: false
+    portForward: false
+    helm: false
+    secrets: false
+
+  extraArgs:
+    - --mcp-read-only
+
+  timeline:
+    storage: memory
+
+  usageReporting:
+    enabled: false
+  hideCloudHints: true
+
+home-ops-cnpg-cluster-chart:
+  enabled: true
+  cluster:
+    instances: 2
+    storage:
+      size: 2Gi
+      class: openebs-hostpath
+  backup:
+    # The 03:05-03:55 and 04:00-04:20 slots are already taken.
+    schedule: "0 25 4 * * *"
+    credentials:
+      accessKeyIdRef: radar-backup-id
+      secretAccessKeyRef: radar-backup-secret
+
+networkPolicy:
+  enabled: true
