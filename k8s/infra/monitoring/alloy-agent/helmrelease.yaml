@@ -197,12 +197,6 @@ spec:
 
             loki.process "pod_logs" {
               stage.cri {}
-              // Temporary cutover guard: bound replay on nodes without positions.
-              // Remove after all nodes have checkpointed. Tailing from EOF would lose startup logs.
-              stage.drop {
-                older_than          = "10m"
-                drop_counter_reason = "cutover_backfill"
-              }
               stage.label_drop {
                 values = ["filename"]
               }
