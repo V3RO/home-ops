@@ -66,7 +66,8 @@ spec:
         # Quoted: unquoted this marshals to 1.2096e+06, which Longhorn cannot
         # parse as integer seconds.
         orphanResourceAutoDeletionGracePeriod: "1209600"
-        orphanResourceAutoDeletion: ""
+        # Only orphaned replica directories, not runtime instances or retained PVs.
+        orphanResourceAutoDeletion: "replica-data"
 
         # Two replicas on one SSD cannot survive a host failure. Prefer a
         # degraded volume to false redundancy when no other host is eligible.
