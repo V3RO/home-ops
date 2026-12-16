@@ -14,7 +14,7 @@ spec:
     resolver: bundles
     params:
       - name: bundle
-        value: zot.schober.dev/tekton/pipeline/hygiene:v0.1.1
+        value: zot.schober.dev/tekton/pipeline/hygiene:v0.1.2
       - name: name
         value: hygiene
       - name: kind
