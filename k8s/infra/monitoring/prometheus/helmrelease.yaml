@@ -152,6 +152,13 @@ spec:
                         percent = int(get(lh + 'settings/' + setting)['value'])
                         yield f'homelab_longhorn_{name}_ratio {percent / 100}'
                     orphans = get(lh + 'orphans')['items']
+                    for orphan in orphans:
+                        if orphan['spec']['orphanType'] != 'replica':
+                            continue
+                        node = orphan['spec']['nodeID']
+                        name = orphan['metadata']['name']
+                        created = datetime.datetime.fromisoformat(orphan['metadata']['creationTimestamp']).timestamp()
+                        yield f'homelab_longhorn_orphan_created_timestamp_seconds{{node="{node}",orphan="{name}"}} {created}'
                     for item in get('/api/v1/nodes')['items']:
                         node = item['metadata']['name']
                         count = sum(o['spec']['nodeID'] == node and o['spec']['orphanType'] == 'replica' for o in orphans)
