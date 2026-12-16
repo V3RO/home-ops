@@ -51,6 +51,8 @@ spec:
       query:
         enabled: true
         replicaCount: 1
+        # Limit source resolution to query step / 5 (5m blocks at 25m steps, 1h at 5h).
+        extraArgs: ["--query.auto-downsampling"]
         endpoints:
           static:
             - prometheus-thanos-sidecar.monitoring.svc.cluster.local:10901

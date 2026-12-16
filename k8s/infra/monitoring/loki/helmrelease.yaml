@@ -98,6 +98,12 @@ spec:
       # emptyDir (WAL, TSDB index cache, compactor working dir).
       singleBinary:
         replicas: 1
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 2Gi
         persistence:
           enabled: false
         extraArgs:

@@ -35,6 +35,13 @@ spec:
         enabled: false
 
       tempo:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 2Gi
+
         # 7d trace retention, applied by the compactor against S3
         retention: 168h
 

@@ -35,6 +35,13 @@ spec:
     grafana:
       replicas: 1
 
+      resources:
+        requests:
+          cpu: 50m
+          memory: 192Mi
+        limits:
+          memory: 768Mi
+
       envFromSecret: grafana-authentik-oidc
 
       envValueFrom:
@@ -88,19 +95,29 @@ spec:
           datasources:
             - name: Prometheus
               type: prometheus
+              uid: PBFA97CFB590B2093
               url: http://thanos-query.monitoring.svc.cluster.local:9090
               access: proxy
               isDefault: true
+              jsonData:
+                timeInterval: 1m
+                prometheusType: Thanos
             - name: Prometheus (direct)
               type: prometheus
+              uid: P1C687447FDA42966
               url: http://prometheus-server.monitoring.svc.cluster.local
               access: proxy
+              jsonData:
+                timeInterval: 1m
+                prometheusType: Prometheus
             - name: Loki
               type: loki
+              uid: P8E80F9AEF21F6940
               url: http://loki.monitoring.svc.cluster.local:3100
               access: proxy
             - name: Tempo
               type: tempo
+              uid: P214B5B846CF3925F
               url: http://tempo.monitoring.svc.cluster.local:3200
               access: proxy
 
@@ -146,9 +163,18 @@ spec:
               editable: true
               options:
                 path: /var/lib/grafana/dashboards/minecraft
+            - name: 'observability'
+              orgId: 1
+              folder: 'Observability'
+              type: file
+              disableDeletion: false
+              editable: true
+              options:
+                path: /var/lib/grafana/dashboards/observability
 
       dashboardsConfigMaps:
         minecraft: grafana-dashboard-minecraft
+        observability: grafana-dashboard-observability
 
       dashboards:
         kubernetes:

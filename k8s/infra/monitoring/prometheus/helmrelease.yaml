@@ -40,6 +40,12 @@ spec:
         # compactor.
         strategy:
           type: Recreate
+        resources:
+          requests:
+            cpu: 250m
+            memory: 2Gi
+          limits:
+            memory: 5Gi
 
         # This is only the local window: the sidecar uploads each finished 2h
         # block to S3, and Grafana's default datasource is Thanos Query (see
@@ -169,6 +175,36 @@ spec:
               static_configs:
                 - targets:
                     - localhost:9090
+
+            # The monitoring stack itself: Alloy (remote-write health), Loki,
+            # Tempo, Grafana and the Thanos sidecar/querier/store/bucketweb.
+            # These pods carry no prometheus.io annotations, so the Alloy
+            # annotation discovery does not see them.
+            - job_name: monitoring
+              scrape_interval: 30s
+              kubernetes_sd_configs:
+                - role: pod
+                  namespaces:
+                    names: [monitoring]
+              relabel_configs:
+                - source_labels: [__meta_kubernetes_pod_phase]
+                  action: keep
+                  regex: Running
+                - source_labels: [__meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_name]
+                  action: keep
+                  regex: '(alloy|loki);http-metrics|grafana;grafana|tempo;prom-metrics|thanos-sidecar;thanos-http|(query|storegateway|bucketweb|compactor);http'
+                - source_labels: [__meta_kubernetes_pod_container_name]
+                  target_label: job
+                - source_labels: [job]
+                  regex: '(query|storegateway|bucketweb|compactor)'
+                  replacement: 'thanos-$1'
+                  target_label: job
+                - source_labels: [__meta_kubernetes_namespace]
+                  target_label: namespace
+                - source_labels: [__meta_kubernetes_pod_name]
+                  target_label: pod
+                - source_labels: [__meta_kubernetes_pod_node_name]
+                  target_label: node
 
             - job_name: 'kubernetes-apiservers'
               scheme: https
