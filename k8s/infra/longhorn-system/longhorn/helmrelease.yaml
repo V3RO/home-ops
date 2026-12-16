@@ -37,10 +37,14 @@ spec:
         # disk usage of tiny config volumes on a 3-node cluster.
         defaultReplicaCount: 2
 
-        # Reserve 10% of the disk for metadata and OS headroom; do not
-        # thin-provision beyond physical capacity.
-        storageMinimalAvailablePercentage: 10
-        storageOverProvisioningPercentage: 100
+        # EPHEMERAL is shared with containerd and OpenEBS. New default disks
+        # keep the same 30% reservation as the existing disks. Stop scheduling
+        # replicas below 20% free; this does not cap writes to existing volumes.
+        storageReservedPercentageForDefaultDisk: 30
+        storageMinimalAvailablePercentage: 20
+        # Count sparse replica requests at up to 1.5x the unreserved capacity so
+        # each survivor can fit one copy of every bound volume after a node loss.
+        storageOverProvisioningPercentage: 150
 
         # Clean up detached volumes whose pod was deleted unexpectedly so the
         # volume does not stay stuck in "attaching" state.
