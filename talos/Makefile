@@ -73,6 +73,7 @@ apply: render genconfig ## Apply config to one node: make apply NODE=ctrl-01 [IP
 	talosctl apply-config --insecure --nodes "$$ip" \
 	  --file $(GENERATED)/controlplane.yaml \
 	  --config-patch @patches/machine.yaml \
+	  --config-patch @patches/registry-mirrors.yaml \
 	  --config-patch @$(GENERATED)/install-image.yaml \
 	  --config-patch @patches/controlplane.yaml \
 	  --config-patch @$(GENERATED)/cilium-inline-manifests.yaml \
@@ -84,6 +85,7 @@ validate: render genconfig ## Validate the merged config for all 3 nodes offline
 	@for node in ctrl-01 ctrl-02 ctrl-03; do \
 	  talosctl machineconfig patch $(GENERATED)/controlplane.yaml \
 	    --patch @patches/machine.yaml \
+	    --patch @patches/registry-mirrors.yaml \
 	    --patch @$(GENERATED)/install-image.yaml \
 	    --patch @patches/controlplane.yaml \
 	    --patch @$(GENERATED)/cilium-inline-manifests.yaml \

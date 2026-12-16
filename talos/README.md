@@ -92,6 +92,27 @@ additional documents stacked into the same per-node patch file (separated
 by `---`), applied through the same `--config-patch` flag as everything
 else — no `Makefile`/tooling changes needed.
 
+### Registry mirrors on running nodes
+
+The bootstrap stack includes `patches/registry-mirrors.yaml`. Flux does not
+apply Talos machine configuration. For an existing cluster, patch only this
+file on one node at a time from `talos/`, not the maintenance-mode `make apply`.
+Keep upstream fallback enabled: Zot must also be able to pull its own image.
+
+```bash
+export TALOSCONFIG="$PWD/generated/talosconfig"
+node=10.1.40.11
+talosctl -e "$node" -n "$node" patch machineconfig --mode=no-reboot --patch @patches/registry-mirrors.yaml --dry-run
+# Review the diff; only the five public registry mirrors should change.
+talosctl -e "$node" -n "$node" patch machineconfig --mode=no-reboot --patch @patches/registry-mirrors.yaml
+talosctl -e "$node" -n "$node" image pull docker.io/library/busybox:1.37.0
+```
+
+Check Zot logs for `/v2/docker.io/library/busybox/` requests from the canary.
+A successful pull alone may mean upstream fallback. Confirm the node remains
+Ready before repeating on `10.1.40.12` and `10.1.40.13`. The private
+`zot.schober.dev` registry is not itself mirrored.
+
 ## Layout
 
 - `image/schematic.yaml` — Talos Image Factory system extensions
