@@ -33,3 +33,4 @@ resources:
   - ./valkey
   - ./versitygw
   - ./volsync-system
+  - ./zot

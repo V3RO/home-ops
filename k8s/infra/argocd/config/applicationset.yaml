@@ -11,6 +11,18 @@ spec:
         revision: main
         directories:
           - path: k8s/apps/*/*
+  # Temporary Zot handoff: keep serving the existing resources when the
+  # generator stops discovering this Application. Verify before moving it.
+  templatePatch: |
+    {{ if eq .path.path "k8s/apps/zot/zot" }}
+    metadata:
+      finalizers: null
+    spec:
+      syncPolicy:
+        automated: null
+    {{ else }}
+    {}
+    {{ end }}
   template:
     metadata:
       name: '{{ .path.basename }}'
