@@ -13,6 +13,16 @@ spec:
       namespace: istio-ingress-internal
       sectionName: https
   rules:
+    # Prometheus scrapes the Service directly; don't publish metrics via the gateway.
+    - name: metrics-deny
+      matches:
+        - path: {type: PathPrefix, value: /metrics}
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.kgateway.dev
+            kind: DirectResponse
+            name: zot-metrics-deny
     - backendRefs:
         - group: ""
           kind: Service
@@ -23,3 +33,11 @@ spec:
         - path:
             type: PathPrefix
             value: /
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: DirectResponse
+metadata:
+  name: zot-metrics-deny
+  namespace: {{ .Release.Namespace }}
+spec:
+  status: 404

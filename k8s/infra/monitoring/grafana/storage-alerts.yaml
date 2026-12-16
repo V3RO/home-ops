@@ -88,6 +88,16 @@
   duration: 1h
   expr: '(predict_linear(storage:node_free_bytes[12h],1209600) < bool 0) and (count_over_time(storage:node_free_bytes[12h]) >= 360)'
   summary: 'Node {{ $labels.node }} /var filesystem predicted to fill within 14 days'
+- name: ZotMetricsUnavailable
+  severity: warning
+  duration: 5m
+  expr: '((max(up{job="zot"}) and on() zot_gc_duration_seconds_count{job="zot"}) or vector(0)) == bool 0'
+  summary: 'Zot metrics unavailable for 5 minutes; check registry readiness and the Prometheus scrape'
+- name: ZotServerErrors
+  severity: warning
+  duration: 5m
+  expr: 'sum(increase(zot_http_requests_total{job="zot",code=~"5.."}[10m])) >= bool 5'
+  summary: 'Zot has repeatedly returned HTTP 5xx responses; check registry and upstream logs'
 - name: StorageMetricsMissing
   severity: warning
   duration: 10m

@@ -592,6 +592,15 @@ spec:
                   action: keep
                   regex: 'longhorn_(node_storage_.*|disk_health_attribute_raw|replica_(info|state)|volume_(actual_size_bytes|capacity_bytes|last_backup_at|robustness)|backup_target_status)'
 
+            - job_name: zot
+              scrape_interval: 30s
+              static_configs:
+                - targets: ['zot.zot.svc.cluster.local:5000']
+              metric_relabel_configs:
+                - source_labels: [__name__]
+                  action: keep
+                  regex: 'zot_(http_requests_total|http_method_latency_seconds_bucket|repo_downloads_total|gc_duration_seconds_count)'
+
             - job_name: storage-summary
               scrape_interval: 2m
               scrape_timeout: 45s
