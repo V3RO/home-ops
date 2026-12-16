@@ -11,10 +11,11 @@ data:
         api_key: !env SONARR_API_KEY
         quality_definition:
           type: series
-        # Experimental: removes profiles no longer referenced in this config (e.g.
-        # leftovers from renames) instead of leaving them as unused orphans.
+        # Experimental: removes every profile not managed by this config (built-in
+        # starter profiles, leftovers from renames). A profile still assigned to media
+        # cannot be deleted and fails this instance's sync, so reassign media first.
         delete_unmanaged_quality_profiles:
-          enabled: false
+          enabled: true
         include:
           - template: {{ .Values.config.sonarr.profile.trashId | quote }}
             source: TRASH
@@ -190,10 +191,11 @@ data:
         api_key: !env RADARR_API_KEY
         quality_definition:
           type: movie
-        # Experimental: removes profiles no longer referenced in this config (e.g.
-        # leftovers from renames) instead of leaving them as unused orphans.
+        # Experimental: removes every profile not managed by this config (built-in
+        # starter profiles, leftovers from renames). A profile still assigned to media
+        # cannot be deleted and fails this instance's sync, so reassign media first.
         delete_unmanaged_quality_profiles:
-          enabled: false
+          enabled: true
         include:
           - template: {{ .Values.config.radarr.profile.trashId | quote }}
             source: TRASH
