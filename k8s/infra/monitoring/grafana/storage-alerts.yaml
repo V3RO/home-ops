@@ -43,6 +43,11 @@
   duration: 0s
   expr: 'longhorn_volume_robustness{state="faulted"} == bool 1'
   summary: 'Longhorn volume {{ $labels.volume }} is faulted'
+- name: LonghornReplicaOrphan
+  severity: warning
+  duration: 0s
+  expr: 'time() - homelab_longhorn_orphan_created_timestamp_seconds > bool 86400'
+  summary: 'Replica orphan {{ $labels.orphan }} on {{ $labels.node }} is over 24h old. Review before the 14-day cleanup deadline.'
 - name: LonghornBackupMissing
   severity: warning
   duration: 15m

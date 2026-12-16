@@ -60,12 +60,13 @@ spec:
         # replacement pod fails with Multi-Attach / FailedAttachVolume.
         nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
 
-        # Do NOT automatically delete orphaned replica data.
-        # Without this, Longhorn would delete replica directories on disk that
-        # have no corresponding Replica CR (e.g. after a cluster rebuild the
-        # CRs are gone while data survives), causing permanent data loss.
-        # Orphaned replicas stay available for manual recovery via the UI.
-        orphanResourceAutoDeletion: false
+        # Longhorn counts from Orphan CR creation, not from policy activation.
+        # Allow 14 days for manual salvage of intact replica files. A Talos
+        # reset that wipes EPHEMERAL also destroys those files.
+        # Quoted: unquoted this marshals to 1.2096e+06, which Longhorn cannot
+        # parse as integer seconds.
+        orphanResourceAutoDeletionGracePeriod: "1209600"
+        orphanResourceAutoDeletion: ""
 
         # Two replicas on one SSD cannot survive a host failure. Prefer a
         # degraded volume to false redundancy when no other host is eligible.
