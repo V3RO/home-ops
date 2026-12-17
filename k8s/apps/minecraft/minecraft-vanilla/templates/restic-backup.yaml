@@ -77,6 +77,10 @@ spec:
               value: 2m
             - name: BACKUP_ON_STARTUP
               value: "true"
+            # mc-backup only checks for stale locks at startup. Check again
+            # before pausing saves on each run; never force-remove live locks.
+            - name: PRE_SAVE_ALL_SCRIPT
+              value: 'restic unlock'
             - name: PRUNE_RESTIC_RETENTION
               value: {{ .Values.resticBackup.retention | quote }}
             # Same exclusions as the old tar.gz job (`*.jar cache logs`).
