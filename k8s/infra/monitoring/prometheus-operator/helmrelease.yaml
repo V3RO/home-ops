@@ -1,0 +1,82 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prometheus-operator
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 5m
+  chart:
+    spec:
+      chart: ./k8s/infra/monitoring/prometheus-operator
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: prometheus-operator
+  targetNamespace: monitoring
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: prometheus-operator-crds
+      namespace: flux-system
+  values:
+    kube-prometheus-stack:
+      fullnameOverride: homelab
+      crds:
+        enabled: false
+      defaultRules:
+        create: false
+      grafana:
+        enabled: false
+      alertmanager:
+        enabled: false
+      prometheus:
+        enabled: false
+      nodeExporter:
+        enabled: false
+      kubeStateMetrics:
+        enabled: false
+      kubernetesServiceMonitors:
+        enabled: false
+      kubelet:
+        enabled: false
+      kubeApiServer:
+        enabled: false
+      kubeControllerManager:
+        enabled: false
+      kubeScheduler:
+        enabled: false
+      kubeEtcd:
+        enabled: false
+      kubeProxy:
+        enabled: false
+      coreDns:
+        enabled: false
+      prometheusOperator:
+        enabled: true
+        # No admission webhooks and no cert-manager wiring; without a TLS
+        # secret the chart refuses to render.
+        tls:
+          enabled: false
+        prometheusInstanceNamespaces: [monitoring]
+        alertmanagerInstanceNamespaces: [monitoring]
+        thanosRulerInstanceNamespaces: [monitoring]
+        admissionWebhooks:
+          enabled: false
+        kubeletService:
+          enabled: false
+        serviceMonitor:
+          selfMonitor: false
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
