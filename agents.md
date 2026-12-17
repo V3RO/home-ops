@@ -28,6 +28,10 @@ From there deployment is split:
 Don't use kubectl (or Helm) to deploy applications to the cluster.
 
 ### Application Charts
+
+For new or changed volumes follow the [storage provisioning checklist](k8s/STORAGE.md).
+Keep media sizing manual and include the failover and rollback impact in the PR.
+
 Every application is packaged as a small wrapper chart under
 `k8s/apps/[namespace]/[application]` (`Chart.yaml` + `values.yaml`). Do not copy
 Deployment, Service, HTTPRoute, or CNPG resources into every app. Reuse the
