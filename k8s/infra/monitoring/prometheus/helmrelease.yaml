@@ -592,6 +592,11 @@ spec:
                   action: keep
                   regex: 'longhorn_(node_storage_.*|disk_health_attribute_raw|replica_(info|state)|volume_(actual_size_bytes|capacity_bytes|last_backup_at|robustness)|backup_target_status)'
 
+            - job_name: storage-hygiene
+              scrape_interval: 1m
+              static_configs:
+                - targets: ['storage-hygiene.versitygw.svc.cluster.local:9837']
+
             - job_name: zot
               scrape_interval: 30s
               static_configs:

@@ -103,3 +103,48 @@
   duration: 10m
   expr: '(storage:node_capacity_bytes unless on(node) storage:lh_budget_bytes) or (storage:node_capacity_bytes unless on(node) homelab_runtime_image_fs_used_bytes) or absent(storage:node_capacity_bytes) or absent(storage:pvc_requested_bytes) or absent(storage:cnpg_instance) or (up{job="storage-summary"} == bool 0) or (max by(node) (kube_node_info) unless on(node) storage:node_capacity_bytes) or (storage:lh_bound_bytes unless on(volume) storage:lh_actual_bytes)'
   summary: 'Storage monitoring inputs missing (node-exporter, Longhorn, storage-summary or CNPG metrics)'
+- name: HygieneAuditUnavailable
+  severity: warning
+  duration: 10m
+  expr: '(min(versitygw_audit_success) == bool 0) or on() absent(versitygw_audit_success)'
+  summary: 'A storage hygiene check failed or the audit exporter is unavailable'
+- name: HygieneAuditStalled
+  severity: warning
+  duration: 10m
+  expr: 'time() - versitygw_audit_timestamp_seconds > bool 5400'
+  summary: 'Storage hygiene results are over 90 minutes old'
+- name: ResticOldLock
+  severity: warning
+  duration: 5m
+  expr: '(time() - versitygw_restic_oldest_lock_timestamp_seconds > bool 7200) and (versitygw_restic_oldest_lock_timestamp_seconds > 0)'
+  summary: 'Review Restic lock older than two hours in {{ $labels.repository }}; verify ownership before unlocking'
+- name: ResticBackupOverdue
+  severity: warning
+  duration: 10m
+  expr: 'time() - versitygw_restic_latest_snapshot_timestamp_seconds > bool 108000'
+  summary: 'No recent snapshot object for {{ $labels.repository }} in 30 hours'
+- name: CNPGBackupOverdue
+  severity: warning
+  duration: 10m
+  expr: 'time() - versitygw_cnpg_latest_backup_timestamp_seconds > bool 108000'
+  summary: 'No complete base backup found for {{ $labels.db_cluster }} in 30 hours'
+- name: CNPGIncompleteBackups
+  severity: warning
+  duration: 10m
+  expr: 'versitygw_cnpg_incomplete > bool 0'
+  summary: 'Incomplete base backups older than 24 hours for {{ $labels.db_cluster }}'
+- name: CNPGUnconfiguredDirectory
+  severity: warning
+  duration: 30m
+  expr: 'versitygw_cnpg_unconfigured == bool 1'
+  summary: 'Review backup directory for {{ $labels.db_cluster }} missing from the VersityGW client list'
+- name: S3DeleteCandidates
+  severity: warning
+  duration: 10m
+  expr: 'versitygw_delete_candidates > bool 0'
+  summary: 'Objects still present after logged DELETEs in {{ $labels.bucket }}; review storage-hygiene logs'
+- name: VersityGWStorageGrowth
+  severity: warning
+  duration: 1h
+  expr: 'max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}) - max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"} offset 24h) > bool 10737418240'
+  summary: 'VersityGW filesystem usage grew by more than 10 GiB over 24 hours'

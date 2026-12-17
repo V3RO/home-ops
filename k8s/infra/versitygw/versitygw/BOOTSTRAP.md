@@ -1,5 +1,34 @@
 # versitygw bootstrap
 
+## Read-only storage audit
+
+`storage-hygiene` mounts the gateway data directory read-only, without S3
+credentials or a Kubernetes API token. It refreshes hourly. See **Storage &
+Failover** in Grafana and inspect findings with:
+
+```bash
+kubectl --kubeconfig talos/generated/kubeconfig -n versitygw logs deployment/storage-hygiene --since=2h
+```
+
+- The DELETE check reads 24 hours of Loki access logs ending five minutes
+  ago. It checks ordinary file keys from single-object 204 responses in the
+  configured buckets. It skips directory markers, unsupported key encodings
+  and version-specific requests. Bulk DELETE bodies are not logged. Newer
+  file mtimes suppress likely recreations. Missing logs, clock skew and NFS
+  caching limit accuracy. Logs sample up to ten candidate keys per bucket.
+- CNPG checks `cnpg-backups/<client>/<client>-postgres/base` against
+  `cnpgClients`. An unconfigured prefix is a review candidate, not proof of
+  retirement. A complete marker requires `status=DONE` and a nonempty
+  `data.tar*` file. Incomplete directories are reported after 24 hours.
+- Minecraft Restic snapshot and lock ages use encrypted object mtimes.
+  Check lock ownership and repository health with Restic before acting.
+  These checks do not validate data integrity or replace a restore test.
+- A 10 GiB increase in reported volume usage over 24 hours is a warning,
+  not proof of failed retention. Check ingest and compaction activity.
+
+The exporter never changes objects or removes locks. Do not delete files
+directly from the backing filesystem based on these metrics.
+
 ## IAM S3 backend bucket
 
 `iam.type: s3` (see [helmrelease.yaml](helmrelease.yaml)) stores IAM accounts —
