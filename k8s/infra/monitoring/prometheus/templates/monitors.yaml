@@ -1,0 +1,87 @@
+{{- range $job, $target := dict
+  "node-exporter" (list "prometheus-node-exporter" "metrics")
+  "kube-state-metrics" (list "kube-state-metrics" "http")
+  "grafana" (list "grafana" "service")
+  "tempo" (list "tempo" "tempo-prom-metrics")
+  "thanos-query" (list "thanos" "http" "query")
+  "thanos-storegateway" (list "thanos" "http" "storegateway")
+  "thanos-bucketweb" (list "thanos" "http" "bucketweb")
+  "prometheus-operator" (list "kube-prometheus-stack-prometheus-operator" "http") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $job }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    monitoring.schober.dev/instance: homelab
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ first $target }}
+      {{- if eq (len $target) 3 }}
+      app.kubernetes.io/component: {{ last $target }}
+      {{- end }}
+  endpoints:
+    - port: {{ index $target 1 }}
+      interval: {{ if has $job (list "node-exporter" "kube-state-metrics") }}1m{{ else }}30s{{ end }}
+      {{- if eq $job "kube-state-metrics" }}
+      honorLabels: true
+      {{- end }}
+      relabelings:
+        - targetLabel: job
+          replacement: {{ $job }}
+        {{- if ne $job "kube-state-metrics" }}
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+        {{- end }}
+        - action: labeldrop
+          regex: 'container|endpoint|service'
+{{- end }}
+{{- range $job, $target := dict
+  "alloy" (list "alloy" "http-metrics")
+  "loki" (list "loki" "http-metrics")
+  "cnpg" (list "cnpg" "metrics")
+  "cnpg-operator" (list "cloudnative-pg" "metrics")
+  "thanos-sidecar" (list "prometheus" "http") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $job }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    monitoring.schober.dev/instance: homelab
+spec:
+  {{- if eq $job "cnpg" }}
+  namespaceSelector:
+    any: true
+  selector:
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: Exists
+  {{- else }}
+  {{- if eq $job "cnpg-operator" }}
+  namespaceSelector:
+    matchNames: [cnpg]
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ first $target }}
+      {{- if eq $job "thanos-sidecar" }}
+      operator.prometheus.io/name: homelab
+      {{- end }}
+  {{- end }}
+  podMetricsEndpoints:
+    - port: {{ last $target }}
+      interval: {{ if hasPrefix "cnpg" $job }}1m{{ else }}30s{{ end }}
+      relabelings:
+        - targetLabel: job
+          replacement: {{ $job }}
+        {{- if not (hasPrefix "cnpg" $job) }}
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+        {{- end }}
+        - action: labeldrop
+          regex: 'container|endpoint'
+{{- end }}

@@ -1,0 +1,77 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: homelab
+  namespace: {{ .Release.Namespace }}
+spec:
+  version: v3.17.0
+  image: quay.io/prometheus/prometheus:v3.17.0-distroless
+  replicas: 1
+  serviceAccountName: prometheus-server
+  enableRemoteWriteReceiver: true
+  scrapeInterval: 1m
+  evaluationInterval: 1m
+  retention: 1d
+  retentionSize: 10GB
+  disableCompaction: true
+  externalLabels:
+    cluster: homelab
+  prometheusExternalLabelName: ""
+  replicaExternalLabelName: prometheus_replica
+  serviceDiscoveryRole: EndpointSlice
+  arbitraryFSAccessThroughSMs:
+    deny: true
+  serviceMonitorNamespaceSelector: {}
+  serviceMonitorSelector:
+    matchLabels:
+      monitoring.schober.dev/instance: homelab
+  podMonitorNamespaceSelector: {}
+  podMonitorSelector:
+    matchLabels:
+      monitoring.schober.dev/instance: homelab
+  ruleSelector:
+    matchLabels:
+      monitoring.schober.dev/instance: homelab
+  additionalScrapeConfigs:
+    name: homelab-scrapes
+    key: jobs.yaml
+  storage:
+    volumeClaimTemplate:
+      spec:
+        storageClassName: openebs-hostpath
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 20Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 2Gi
+    limits:
+      memory: 5Gi
+  containers:
+    - name: storage-summary
+{{ index .Values.prometheus.server.sidecarContainers "storage-summary" | toYaml | indent 6 }}
+  thanos:
+    image: quay.io/thanos/thanos:v0.42.5
+    version: v0.42.5
+    blockSize: 2h
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-shadow
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    operator.prometheus.io/name: homelab
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
