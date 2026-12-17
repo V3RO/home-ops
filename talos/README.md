@@ -113,6 +113,28 @@ A successful pull alone may mean upstream fallback. Confirm the node remains
 Ready before repeating on `10.1.40.12` and `10.1.40.13`. The private
 `zot.schober.dev` registry is not itself mirrored.
 
+### Kubelet image garbage collection
+
+Kubelet reclaims unused images at 65% filesystem usage, targeting 55%.
+This is shared filesystem usage, not the size of the image cache. Kubelet
+also removes images unused for seven days regardless of disk pressure.
+The age history resets when kubelet restarts; in-use images are protected.
+
+After checking the mirrors, patch one node at a time from `talos/`:
+
+```bash
+export TALOSCONFIG="$PWD/generated/talosconfig"
+node=10.1.40.11
+talosctl -e "$node" -n "$node" patch machineconfig --mode=no-reboot --patch @patches/image-gc.yaml --dry-run
+# Review the diff before applying. Kubelet may restart.
+talosctl -e "$node" -n "$node" patch machineconfig --mode=no-reboot --patch @patches/image-gc.yaml
+kubectl --kubeconfig generated/kubeconfig get --raw /api/v1/nodes/ctrl-01/proxy/configz \
+  | jq '.kubeletconfig | {imageGCHighThresholdPercent, imageGCLowThresholdPercent, imageMaximumGCAge}'
+```
+
+Confirm the effective settings and node readiness before progressing to
+`ctrl-02` and `ctrl-03` with the corresponding IPs and node names.
+
 ## Layout
 
 - `image/schematic.yaml` — Talos Image Factory system extensions
