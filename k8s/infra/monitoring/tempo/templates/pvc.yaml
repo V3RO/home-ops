@@ -1,0 +1,14 @@
+{{- /* Flux may package this chart before applying the matching HelmRelease values. */ -}}
+{{- if and .Values.tempo.extraVolumes (first .Values.tempo.extraVolumes).persistentVolumeClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tempo-storage
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 2Gi
+{{- end }}

@@ -28,9 +28,8 @@ spec:
       namespace: flux-system
   values:
     tempo:
-      # Blocks live in the versitygw `tempo` bucket, so /var/tempo is a
-      # scratch emptyDir for the WAL. With persistence disabled the chart
-      # mounts nothing there, hence the explicit emptyDir.
+      # Use a standalone claim to keep the existing StatefulSet's immutable
+      # volumeClaimTemplates unchanged. S3 still holds the retained data.
       persistence:
         enabled: false
 
@@ -72,5 +71,6 @@ spec:
 
       extraVolumes:
         - name: storage
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: tempo-storage
 
