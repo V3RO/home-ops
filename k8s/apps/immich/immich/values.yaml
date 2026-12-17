@@ -162,12 +162,6 @@ persistence:
     accessMode: ReadWriteMany
     size: 500Gi
     storageClass: truenas-nfs-media
-  # Retain the original Longhorn claim for rollback.
-  immich-ml-cache:
-    enabled: true
-    accessMode: ReadWriteOnce
-    size: 5Gi
-    storageClass: longhorn
   immich-ml-cache-iscsi:
     enabled: true
     accessMode: ReadWriteOnce
