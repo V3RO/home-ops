@@ -85,11 +85,6 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: forgejoClientSecret
-          - name: AUTHENTIK_ACTUAL_CLIENT_SECRET
-            valueFrom:
-              secretKeyRef:
-                name: authentik-secret
-                key: actualClientSecret
           - name: AUTHENTIK_AFFINE_CLIENT_SECRET
             valueFrom:
               secretKeyRef:
@@ -234,7 +229,6 @@ spec:
           - blueprint-forgejo
           - blueprint-renovate
           - blueprint-adguard
-          - blueprint-actual
           - blueprint-affine
           - blueprint-email-verification
           - blueprint-immich
@@ -605,21 +599,6 @@ spec:
               metaLaunchUrl: https://adguard.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/adguard-home.svg
             access: admin
-          - name: actual
-            provider:
-              kind: oauth2
-              name: Actual Budget
-              clientId: actual
-              clientSecretEnv: AUTHENTIK_ACTUAL_CLIENT_SECRET
-              redirectUris:
-                - url: https://actual.schober.dev/openid/callback
-                  matchingMode: strict
-            application:
-              name: Actual Budget
-              slug: actual
-              metaLaunchUrl: https://actual.schober.dev
-              icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/actual-budget.svg
-            access: user
           - name: affine
             provider:
               kind: oauth2
@@ -925,7 +904,6 @@ spec:
         mealieClientSecret: authentik-mealie-client-secret
         zotClientSecret: zot-oidc-client-secret
         forgejoClientSecret: authentik-forgejo-client-secret
-        actualClientSecret: authentik-actual-client-secret
         affineClientSecret: authentik-affine-client-secret
         immichClientSecret: authentik-immich-client-secret
         kialiClientSecret: authentik-kiali-client-secret
