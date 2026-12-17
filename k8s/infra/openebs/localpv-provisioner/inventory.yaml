@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: openebs-inventory
+  namespace: openebs
+spec:
+  selector:
+    matchLabels: {app: openebs-inventory}
+  template:
+    metadata:
+      labels: {app: openebs-inventory}
+    spec:
+      automountServiceAccountToken: false
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: inventory
+          image: python:3.13-alpine
+          command: [python, -B, -c]
+          args:
+            - |
+              import os
+              import re
+              from http.server import BaseHTTPRequestHandler, HTTPServer
+
+              class Handler(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      if self.path != '/metrics':
+                          return self.send_error(404)
+                      with os.scandir('/local') as entries:
+                          names = [e.name for e in entries if re.fullmatch(r'pvc-[0-9a-f-]{36}', e.name) and e.is_dir(follow_symlinks=False)]
+                      self.send_response(200)
+                      self.send_header('Content-Type', 'text/plain; version=0.0.4')
+                      self.end_headers()
+                      for name in names:
+                          self.wfile.write(f'openebs_local_directory{{local_path="/var/mnt/openebs-local/{name}"}} 1\n'.encode())
+
+              HTTPServer(('0.0.0.0', 9838), Handler).serve_forever()
+          ports:
+            - {name: inventory, containerPort: 9838}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 5m, memory: 24Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: local, mountPath: /local, readOnly: true}
+      volumes:
+        - name: local
+          hostPath: {path: /var/mnt/openebs-local, type: Directory}

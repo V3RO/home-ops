@@ -1,0 +1,104 @@
+{{- $accounts := list }}
+{{- $buckets := list "cnpg-backups" "iam" }}
+{{- range .Values.cnpgClients }}
+{{- $accounts = append $accounts (printf "%s-backup" .) }}
+{{- end }}
+{{- range .Values.dataClients }}
+{{- $accounts = append $accounts .name }}
+{{- $buckets = append $buckets .bucket }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storage-inventory
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storage-inventory-script
+  namespace: {{ .Release.Namespace }}
+data:
+  inventory.py: |
+{{ .Files.Get "files/inventory.py" | indent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: storage-inventory
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: storage-inventory
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [storage-inventory]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: storage-inventory
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: storage-inventory
+subjects:
+  - kind: ServiceAccount
+    name: storage-inventory
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: storage-inventory
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 300
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: storage-inventory
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: inventory
+              image: python:3.13-alpine
+              command: [python, -B, /app/inventory.py]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 5m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 128Mi}
+              env:
+                - name: INVENTORY
+                  value: {{ dict "expected" (dict "account" $accounts "bucket" $buckets) "ignored" (dict "account" (.Values.ignoredIamAccounts | default list) "bucket" (.Values.ignoredBuckets | default list)) | toJson | quote }}
+                - name: REGION
+                  value: {{ .Values.versitygw.gateway.region | quote }}
+                - name: ROOT_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef: {name: versitygw-credentials, key: rootAccessKeyId}
+                - name: ROOT_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: {name: versitygw-credentials, key: rootSecretAccessKey}
+              volumeMounts:
+                - {name: script, mountPath: /app, readOnly: true}
+          volumes:
+            - name: script
+              configMap: {name: storage-inventory-script}

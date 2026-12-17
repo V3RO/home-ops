@@ -59,6 +59,9 @@ spec:
       - coder
       - radar
 
+    ignoredIamAccounts: []
+    ignoredBuckets: []
+
     dataClients:
       - name: forgejo-data
         bucket: forgejo

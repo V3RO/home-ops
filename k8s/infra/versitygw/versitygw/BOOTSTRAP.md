@@ -22,6 +22,32 @@ kubectl --kubeconfig talos/generated/kubeconfig -n versitygw logs deployment/sto
   `data.tar*` file. Incomplete directories are reported after 24 hours.
 - Minecraft Restic snapshot and lock ages use encrypted object mtimes.
   Check lock ownership and repository health with Restic before acting.
+
+### IAM, buckets and multipart uploads
+
+At minute 17 each hour the separate `storage-inventory` CronJob lists users
+and buckets via VersityGW's admin API and multipart uploads via S3. The two
+admin list endpoints use PATCH, not GET. The Job uses the existing privileged
+setup credentials: it is read-only by behavior, not by IAM permission. Its
+Kubernetes role can patch only the `storage-inventory` results ConfigMap.
+The exporter reads that file on each scrape. No admin response bodies, secret
+keys, object paths or upload IDs go into the results.
+
+```bash
+kubectl --kubeconfig talos/generated/kubeconfig -n versitygw get cronjob storage-inventory
+kubectl --kubeconfig talos/generated/kubeconfig -n versitygw get cm storage-inventory -o jsonpath='{.data.inventory\.prom}'
+```
+
+Compare `cnpgClients` (`<client>-backup`) and `dataClients` (account name)
+with persistent users. The root identity and temporary sessions are excluded.
+Expected buckets include `iam`, `cnpg-backups` and every data client bucket.
+`ignoredIamAccounts` and `ignoredBuckets` exempt exact manually managed names
+from unmanaged findings only. Missing declared resources still alert.
+
+Check the timestamp first: a failed inventory leaves the last snapshot in
+place. A failed per-bucket scan reports failure rather than zero uploads.
+Uploads initiated over seven days ago may still be in use. Confirm with the
+owner before taking action. This audit never aborts uploads or deletes users.
   These checks do not validate data integrity or replace a restore test.
 - A 10 GiB increase in reported volume usage over 24 hours is a warning,
   not proof of failed retention. Check ingest and compaction activity.

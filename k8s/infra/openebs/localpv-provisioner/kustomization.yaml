@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - helmrelease.yaml
   - ephemeral-storageclass.yaml
+  - inventory.yaml

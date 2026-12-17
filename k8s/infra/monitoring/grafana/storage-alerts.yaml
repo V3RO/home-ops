@@ -150,3 +150,43 @@
   duration: 1h
   expr: 'max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}) - max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"} offset 24h) > bool 10737418240'
   summary: 'VersityGW filesystem usage grew by more than 10 GiB over 24 hours'
+- name: VersityGWMissingAccount
+  severity: critical
+  duration: 15m
+  expr: 'versitygw_inventory_difference{kind="account",state="missing"} > bool 0'
+  summary: 'VersityGW missing account: {{ $labels.name }}'
+- name: VersityGWUnmanagedAccount
+  severity: warning
+  duration: 24h
+  expr: 'versitygw_inventory_difference{kind="account",state="unmanaged"} > bool 0'
+  summary: 'VersityGW unmanaged account: {{ $labels.name }}'
+- name: VersityGWMissingBucket
+  severity: critical
+  duration: 15m
+  expr: 'versitygw_inventory_difference{kind="bucket",state="missing"} > bool 0'
+  summary: 'VersityGW missing bucket: {{ $labels.name }}'
+- name: VersityGWUnmanagedBucket
+  severity: warning
+  duration: 24h
+  expr: 'versitygw_inventory_difference{kind="bucket",state="unmanaged"} > bool 0'
+  summary: 'VersityGW unmanaged bucket: {{ $labels.name }}'
+- name: VersityGWInventoryUnavailable
+  severity: warning
+  duration: 10m
+  expr: '(time() - versitygw_inventory_timestamp_seconds > bool 7200) or on() absent(versitygw_inventory_timestamp_seconds) or (versitygw_multipart_success == bool 0)'
+  summary: 'VersityGW inventory missing, over two hours old or multipart scan failed for {{ $labels.bucket }}'
+- name: VersityGWOldMultipart
+  severity: warning
+  duration: 1h
+  expr: 'versitygw_stale_multipart_uploads > bool 0'
+  summary: 'Multipart uploads older than seven days in {{ $labels.bucket }}'
+- name: OpenEBSOrphanDirectory
+  severity: warning
+  duration: 24h
+  expr: '(openebs_local_directory unless on(local_path) kube_persistentvolume_info{local_path!=""}) and on() (count(kube_persistentvolume_info{local_path!=""}) > 0)'
+  summary: 'Review {{ $labels.local_path }} on {{ $labels.node }}: no matching local PV'
+- name: OpenEBSInventoryUnavailable
+  severity: warning
+  duration: 15m
+  expr: '(kube_node_info unless on(node) (up{job="openebs-inventory"} == 1)) or on() absent(kube_persistentvolume_info{local_path!=""})'
+  summary: 'OpenEBS inventory or PV metadata unavailable'

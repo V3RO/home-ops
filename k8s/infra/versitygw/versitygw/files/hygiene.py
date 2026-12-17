@@ -176,6 +176,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/plain; version=0.0.4")
         self.end_headers()
         self.wfile.write(payload)
+        try:
+            self.wfile.write(Path('/inventory/inventory.prom').read_bytes())
+        except OSError:
+            pass  # Missing inventory is alerted separately, including before first run.
 
     def log_message(self, *args):
         pass

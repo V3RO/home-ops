@@ -65,10 +65,16 @@ spec:
               mountPath: /data
               subPath: data
               readOnly: true
+            - name: inventory
+              mountPath: /inventory
+              readOnly: true
       volumes:
         - name: script
           configMap:
             name: storage-hygiene
+        - name: inventory
+          configMap:
+            name: storage-inventory
         - name: data
           persistentVolumeClaim:
             claimName: {{ .Values.versitygw.persistence.claimName }}

@@ -592,6 +592,19 @@ spec:
                   action: keep
                   regex: 'longhorn_(node_storage_.*|disk_health_attribute_raw|replica_(info|state)|volume_(actual_size_bytes|capacity_bytes|last_backup_at|robustness)|backup_target_status)'
 
+            - job_name: openebs-inventory
+              scrape_interval: 1m
+              kubernetes_sd_configs:
+                - role: pod
+                  namespaces:
+                    names: [openebs]
+              relabel_configs:
+                - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name]
+                  regex: 'openebs-inventory;inventory'
+                  action: keep
+                - source_labels: [__meta_kubernetes_pod_node_name]
+                  target_label: node
+
             - job_name: storage-hygiene
               scrape_interval: 1m
               static_configs:
