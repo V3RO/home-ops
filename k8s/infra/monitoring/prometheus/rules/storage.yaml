@@ -90,14 +90,6 @@ groups:
           component: storage
         annotations:
           summary: No initial backup of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} after 26h with an available target
-      - alert: LonghornBackupTargetUnavailable
-        expr: (max by(backup_target) (longhorn_backup_target_status{condition="unavailable"})) > 0
-        for: 15m
-        labels:
-          severity: warning
-          component: storage
-        annotations:
-          summary: Longhorn backup target {{ $labels.backup_target }} is unavailable
       - alert: PersistentVolumeAlmostFull
         expr: ((storage:pvc_used_ratio > bool 0.75) unless (storage:pvc_used_ratio > 0.90)) > 0
         for: 15m
