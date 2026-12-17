@@ -34,6 +34,7 @@ spec:
             resources: [externalsecrets]
             verbs: [list, watch]
           - {apiGroups: [postgresql.cnpg.io], resources: [clusters], verbs: [list, watch]}
+          - {apiGroups: [gateway.networking.k8s.io], resources: [gateways, httproutes], verbs: [list, watch]}
       customResourceState:
         enabled: true
         config:
@@ -93,6 +94,65 @@ spec:
                     each:
                       type: Gauge
                       gauge: {path: [status, conditions, '[type=ContinuousArchiving]', status]}
+              - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: Gateway}
+                metricNamePrefix: kube_gateway
+                labelsFromPath:
+                  namespace: [metadata, namespace]
+                  gateway: [metadata, name]
+                metrics:
+                  - name: programmed
+                    help: Gateway programmed by its controller
+                    each:
+                      type: Gauge
+                      gauge: {path: [status, conditions, '[type=Programmed]', status], nilIsZero: true}
+              - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: HTTPRoute}
+                metricNamePrefix: kube_httproute
+                labelsFromPath:
+                  namespace: [metadata, namespace]
+                  route: [metadata, name]
+                metrics:
+                  - name: parent
+                    help: Expected HTTPRoute listener attachment
+                    each:
+                      type: Info
+                      info:
+                        path: [spec, parentRefs]
+                        labelsFromPath:
+                          gateway: [name]
+                          listener: [sectionName]
+                  - name: accepted
+                    help: HTTPRoute acceptance by listener
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, parents]
+                        labelsFromPath:
+                          gateway: [parentRef, name]
+                          listener: [parentRef, sectionName]
+                        valueFrom: [conditions, '[type=Accepted]', status]
+                        nilIsZero: true
+                  - name: resolved
+                    help: HTTPRoute backend references resolved by listener
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, parents]
+                        labelsFromPath:
+                          gateway: [parentRef, name]
+                          listener: [parentRef, sectionName]
+                        valueFrom: [conditions, '[type=ResolvedRefs]', status]
+                        nilIsZero: true
+                  - name: programmed
+                    help: HTTPRoute programmed by listener
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, parents]
+                        labelsFromPath:
+                          gateway: [parentRef, name]
+                          listener: [parentRef, sectionName]
+                        valueFrom: [conditions, '[type=kgateway.dev/Programmed]', status]
+                        nilIsZero: true
     prometheus-node-exporter:
       rbac:
         pspEnabled: false
