@@ -4,6 +4,18 @@ metadata:
   name: homelab-routing
   namespace: {{ .Release.Namespace }}
 spec:
+  inhibitRules:
+    - sourceMatch:
+        - {name: alertname, matchType: '=', value: KubernetesNodeNotReady}
+        - {name: node, matchType: '=~', value: '.+'}
+      targetMatch:
+        - {name: alertname, matchType: '=~', value: 'NodeExporterMissing|KubeletMetricsMissing|AlloyAgentMissing'}
+      equal: [cluster, node]
+    - sourceMatch:
+        - {name: alertname, matchType: '=', value: ThanosQueryUnavailable}
+      targetMatch:
+        - {name: alertname, matchType: '=', value: ThanosStoreMissing}
+      equal: [cluster]
   route:
     # Also catch alerts with missing or unknown severity.
     receiver: discord-info
@@ -33,4 +45,9 @@ spec:
             name: alertmanager-discord
             key: {{ $severity }}
           sendResolved: true
+          title: '{{ `{{ .Status | toUpper }} | {{ .CommonLabels.alertname }} | {{ .CommonLabels.severity }}` }}'
+          message: |-
+            {{ `**Cluster:** {{ .CommonLabels.cluster }} | **Firing:** {{ len .Alerts.Firing }} | **Resolved:** {{ len .Alerts.Resolved }}` }}
+            {{ `{{ range $i, $a := .Alerts }}{{ if lt $i 8 }}{{ printf "\n" }}- [{{ $a.Status }}] {{ $a.Annotations.summary }}{{ with $a.Annotations.description }}: {{ . }}{{ end }}{{ end }}{{ end }}` }}
+            {{ `{{ if eq .CommonLabels.component "storage" }}[Storage dashboard](https://grafana.schober.dev/d/homelab-storage){{ else if or (eq .CommonLabels.component "monitoring") (eq .CommonLabels.component "thanos") }}[Observability dashboard](https://grafana.schober.dev/d/homelab-observability){{ else }}[Alerts](https://grafana.schober.dev/alerting/list){{ end }}` }}
     {{- end }}

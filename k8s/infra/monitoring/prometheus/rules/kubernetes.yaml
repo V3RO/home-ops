@@ -1,0 +1,180 @@
+groups:
+  - name: kubernetes.alerts
+    interval: 1m
+    rules:
+      - alert: KubernetesNodeNotReady
+        expr: |
+          max by(node) (kube_node_status_condition{condition="Ready",status="true"}) == 0
+        for: 5m
+        labels: {severity: critical, component: kubernetes, service: kubelet}
+        annotations:
+          summary: 'Node {{ $labels.node }} is not Ready'
+          description: 'Check Talos health and connectivity. Workloads and etcd redundancy may be affected.'
+      - alert: KubernetesNodePressure
+        expr: |
+          max by(node,condition) (kube_node_status_condition{condition=~"MemoryPressure|PIDPressure",status="true"}) == 1
+        for: 10m
+        labels: {severity: warning, component: kubernetes, service: kubelet}
+        annotations:
+          summary: '{{ $labels.condition }} on {{ $labels.node }}'
+          description: 'Inspect node conditions and top memory/PID consumers; consider cordoning the node.'
+      - alert: KubernetesNodeDiskPressure
+        expr: |
+          max by(node) (kube_node_status_condition{condition="DiskPressure",status="true"}) == 1
+        for: 5m
+        labels: {severity: critical, component: kubernetes, service: kubelet}
+        annotations:
+          summary: 'Disk pressure on {{ $labels.node }}'
+          description: 'Inspect ephemeral storage and kubelet eviction events.'
+      - alert: KubernetesNodeHighCPU
+        expr: |
+          1 - avg by(node) (rate(node_cpu_seconds_total{job="node-exporter",mode="idle"}[5m])) > 0.90
+        for: 30m
+        labels: {severity: warning, component: kubernetes, service: node-exporter}
+        annotations:
+          summary: 'CPU above 90% on {{ $labels.node }}'
+          description: 'Inspect top CPU consumers; check for runaway workloads or undersized nodes.'
+      - alert: KubernetesNodeHighMemory
+        expr: |
+          max by(node) (1 - node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"}) > 0.90
+        for: 15m
+        labels: {severity: warning, component: kubernetes, service: node-exporter}
+        annotations:
+          summary: 'Less than 10% memory available on {{ $labels.node }}'
+          description: 'Check memory consumers and consider evicting or rescheduling pods.'
+      - alert: NodeExporterMissing
+        expr: |
+          max by(node) (kube_node_info) unless on(node) (up{job="node-exporter"} == 1)
+        for: 10m
+        labels: {severity: warning, component: kubernetes, service: node-exporter}
+        annotations:
+          summary: 'Missing node exporter on {{ $labels.node }}'
+          description: 'Check the DaemonSet and scrape target.'
+      - alert: KubeletMetricsMissing
+        expr: |
+          max by(node) (kube_node_info) unless on(node) label_replace(up{job="kubernetes-nodes"} == 1, "node", "$1", "instance", "(.+)")
+        for: 10m
+        labels: {severity: warning, component: kubernetes, service: kubelet}
+        annotations:
+          summary: 'Missing kubelet metrics on {{ $labels.node }}'
+          description: 'Check the kubernetes-nodes scrape job and kubelet health on this node.'
+      - alert: EtcdMemberUnavailable
+        expr: |
+          max by(node) (kube_node_info) unless on(node) (up{job="etcd"} == 1)
+        for: 5m
+        labels: {severity: critical, component: kubernetes, service: etcd}
+        annotations:
+          summary: 'Cannot scrape etcd on {{ $labels.node }}'
+          description: 'All three Talos nodes run etcd. Verify member health and quorum before maintenance.'
+      - alert: EtcdNoLeader
+        expr: |
+          max(etcd_server_has_leader{job="etcd"}) == 0
+        for: 1m
+        labels: {severity: critical, component: kubernetes, service: etcd}
+        annotations:
+          summary: 'No reachable etcd member reports a leader'
+          description: 'Check quorum and peer connectivity immediately.'
+      - alert: EtcdHighFsyncLatency
+        expr: |
+          histogram_quantile(0.99, sum by(node,le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="etcd"}[5m]))) > 0.016
+        for: 10m
+        labels: {severity: warning, component: kubernetes, service: etcd}
+        annotations:
+          summary: 'etcd p99 WAL fsync exceeds 16 ms on {{ $labels.node }}'
+          description: 'Check disk contention and etcd leader changes. The threshold follows the 16 ms histogram bucket.'
+      - alert: EtcdDatabaseAlmostFull
+        expr: |
+          max by(node) (etcd_mvcc_db_total_size_in_bytes{job="etcd"} / etcd_server_quota_backend_bytes{job="etcd"}) > 0.8
+        for: 15m
+        labels: {severity: warning, component: kubernetes, service: etcd}
+        annotations:
+          summary: 'etcd database above 80% of quota on {{ $labels.node }}'
+          description: 'Review etcd database size and compact/defrag before quota exhaustion.'
+      - alert: KubernetesAPIServerUnavailable
+        expr: |
+          (sum(up{job="kubernetes-apiservers"}) or vector(0)) < 3
+        for: 5m
+        labels: {severity: critical, component: kubernetes, service: apiserver}
+        annotations:
+          summary: 'Fewer than three API servers are reachable'
+          description: 'Check Talos control-plane health and apiserver logs.'
+      - alert: KubernetesAPIServerHighErrorRate
+        expr: |
+          sum(rate(apiserver_request_total{job="kubernetes-apiservers",code=~"5.."}[5m])) / sum(rate(apiserver_request_total{job="kubernetes-apiservers"}[5m])) > 0.05
+        for: 10m
+        labels: {severity: warning, component: kubernetes, service: apiserver}
+        annotations:
+          summary: 'API server 5xx rate above 5%'
+          description: 'Inspect apiserver logs for 5xx sources and etcd connectivity.'
+      - alert: ControlPlaneScrapeMissing
+        expr: |
+          (sum(up{job="kube-scheduler"}) or vector(0)) < 3 or (sum(up{job="kube-controller-manager"}) or vector(0)) < 3
+        for: 10m
+        labels: {severity: warning, component: kubernetes, service: control-plane}
+        annotations:
+          summary: 'Missing scheduler or controller-manager targets'
+          description: 'Check scheduler and controller-manager scrape endpoints on control-plane nodes.'
+      - alert: CoreDNSUnavailable
+        expr: |
+          (sum(up{job="coredns"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: kubernetes, service: coredns}
+        annotations:
+          summary: 'No CoreDNS metrics endpoint is reachable'
+          description: 'Verify DNS resolution and the kube-dns service endpoints.'
+      - alert: CoreDNSHighErrorRate
+        expr: |
+          sum(rate(coredns_dns_responses_total{job="coredns",rcode="SERVFAIL"}[5m])) / sum(rate(coredns_dns_requests_total{job="coredns"}[5m])) > 0.05
+        for: 10m
+        labels: {severity: warning, component: kubernetes, service: coredns}
+        annotations:
+          summary: 'CoreDNS SERVFAIL rate above 5%'
+          description: 'Inspect CoreDNS logs for upstream DNS or zone errors.'
+      - alert: KubernetesPodCrashLooping
+        expr: |
+          max by(namespace,pod,container) (max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[5m])) == 1
+        for: 15m
+        labels: {severity: warning, component: kubernetes, service: pods}
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} is crash looping'
+          description: 'Inspect pod logs and recent events for the crash looping container.'
+      - alert: KubernetesPodOOMKilled
+        expr: |
+          max by(namespace,pod,container) ((kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1) and on(namespace,pod,uid,container) (time() - kube_pod_container_status_last_terminated_timestamp < 600)) > 0
+        for: 0s
+        labels: {severity: warning, component: kubernetes, service: pods}
+        annotations:
+          summary: 'Recent OOM kill in {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }})'
+          description: 'Review container memory limits and usage; check for leaks or undersized requests.'
+      - alert: KubernetesDeploymentUnavailable
+        expr: |
+          max by(namespace,deployment) (kube_deployment_spec_replicas - kube_deployment_status_replicas_available) > 0
+        for: 15m
+        labels: {severity: warning, component: kubernetes, service: deployments}
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.deployment }} has unavailable replicas'
+          description: 'Check pod status, events and rollout progress for the deployment.'
+      - alert: KubernetesStatefulSetUnavailable
+        expr: |
+          max by(namespace,statefulset) (kube_statefulset_replicas - kube_statefulset_status_replicas_ready) > 0
+        for: 15m
+        labels: {severity: warning, component: kubernetes, service: statefulsets}
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.statefulset }} has unready replicas'
+          description: 'Check pod events, volume attachment and readiness probes.'
+      - alert: KubernetesJobFailed
+        expr: |
+          max by(namespace,job_name) (kube_job_status_failed > 0) unless on(namespace,job_name) (kube_job_status_succeeded > 0 or kube_job_status_active > 0)
+        for: 15m
+        labels: {severity: warning, component: kubernetes, service: jobs}
+        annotations:
+          summary: 'Job {{ $labels.namespace }}/{{ $labels.job_name }} has failed with no running retry'
+          description: 'Inspect failed job pod logs and the backoff limit.'
+      - alert: KubernetesPodPending
+        expr: |
+          max by(namespace,pod) (kube_pod_status_phase{phase="Pending"}) == 1
+        for: 15m
+        labels: {severity: warning, component: kubernetes, service: pods}
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} is pending'
+          description: 'Check scheduling events, image pulls and volume attachment.'

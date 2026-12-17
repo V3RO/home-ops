@@ -1,0 +1,268 @@
+groups:
+  - name: monitoring.alerts
+    interval: 1m
+    rules:
+      - alert: KubeStateMetricsUnavailable
+        expr: |
+          (sum(up{job="kube-state-metrics"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: kube-state-metrics}
+        annotations:
+          summary: 'Kubernetes state metrics are unavailable'
+          description: 'Node and workload alerts may be blind. Check kube-state-metrics.'
+      - alert: PrometheusRuleEvaluationFailures
+        expr: |
+          increase(prometheus_rule_evaluation_failures_total{job="prometheus"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: prometheus}
+        annotations:
+          summary: 'Rule evaluation failures in {{ $labels.rule_group }}'
+          description: 'Inspect Prometheus logs for failing rule groups and expression errors.'
+      - alert: PrometheusConfigurationReloadFailed
+        expr: |
+          prometheus_config_last_reload_successful{job="prometheus"} == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: prometheus}
+        annotations:
+          summary: 'Prometheus configuration reload failed'
+          description: 'Check Prometheus logs and the last applied configuration for syntax errors.'
+      - alert: PrometheusNotificationErrors
+        expr: |
+          increase(prometheus_notifications_errors_total{job="prometheus"}[10m]) > 0 or increase(prometheus_notifications_dropped_total{job="prometheus"}[10m]) > 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: prometheus}
+        annotations:
+          summary: 'Prometheus alert delivery errors'
+          description: 'Check Prometheus logs and Alertmanager connectivity.'
+      - alert: PrometheusTSDBFailures
+        expr: |
+          increase(prometheus_tsdb_compactions_failed_total{job="prometheus"}[10m]) > 0 or increase(prometheus_tsdb_wal_corruptions_total{job="prometheus"}[10m]) > 0
+        for: 0s
+        labels: {severity: critical, component: monitoring, service: prometheus}
+        annotations:
+          summary: 'Prometheus TSDB compaction or WAL failure'
+          description: 'Inspect Prometheus logs and disk health; WAL corruption may require repair.'
+      - alert: PrometheusStorageFillingUp
+        expr: |
+          predict_linear(kubelet_volume_stats_available_bytes{namespace="monitoring",persistentvolumeclaim="prometheus-homelab-db-prometheus-homelab-0"}[6h], 86400) < 0 and on(namespace,persistentvolumeclaim) storage:pvc_used_ratio{namespace="monitoring",persistentvolumeclaim="prometheus-homelab-db-prometheus-homelab-0"} > 0.5
+        for: 15m
+        labels: {severity: warning, component: monitoring, service: prometheus}
+        annotations:
+          summary: 'Prometheus PVC projected to fill within 24 hours'
+          description: 'Review retention and remote storage; expand the PVC or shorten retention.'
+      - alert: PrometheusOperatorReconcileErrors
+        expr: |
+          increase(prometheus_operator_reconcile_errors_total{job="prometheus-operator"}[15m]) > 0
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: prometheus-operator}
+        annotations:
+          summary: 'Prometheus Operator reconciliation errors'
+          description: 'Check operator logs for failing resources such as PrometheusRules or monitors.'
+      - alert: PrometheusOperatorUnavailable
+        expr: |
+          (sum(up{job="prometheus-operator"}) or vector(0)) == 0
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: prometheus-operator}
+        annotations:
+          summary: 'Prometheus Operator metrics unavailable'
+          description: 'Check the prometheus-operator deployment and scrape target.'
+      - alert: AlertmanagerUnavailable
+        expr: |
+          (sum(up{job="alertmanager"}) or vector(0)) == 0 or max(prometheus_notifications_alertmanagers_discovered{job="prometheus"}) == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: alertmanager}
+        annotations:
+          summary: 'Alertmanager unreachable or not discovered'
+          description: 'Check the service and notification discovery. Discord delivery may be unavailable.'
+      - alert: AlertmanagerNotificationFailures
+        expr: |
+          sum by(integration) (increase(alertmanager_notifications_failed_total{job="alertmanager"}[10m])) > 0
+        for: 0s
+        labels: {severity: critical, component: monitoring, service: alertmanager}
+        annotations:
+          summary: 'Alertmanager failed to notify {{ $labels.integration }}'
+          description: 'Check Alertmanager logs and the Discord webhook secret.'
+      - alert: AlertmanagerConfigurationReloadFailed
+        expr: |
+          alertmanager_config_last_reload_successful{job="alertmanager"} == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: alertmanager}
+        annotations:
+          summary: 'Alertmanager configuration reload failed'
+          description: 'Check Alertmanager logs and the AlertmanagerConfig for errors.'
+      - alert: AlertmanagerRejectedAlerts
+        expr: |
+          increase(alertmanager_alerts_invalid_total{job="alertmanager"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: alertmanager}
+        annotations:
+          summary: 'Alertmanager rejected invalid alerts'
+          description: 'Inspect Alertmanager logs for invalid alert payloads.'
+      - alert: AlloyAgentMissing
+        expr: |
+          max by(node) (kube_node_info) unless on(node) (up{job="alloy",pod=~"alloy-agent-.+"} == 1)
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Missing Alloy log agent on {{ $labels.node }}'
+          description: 'Check the Alloy DaemonSet and log collection on this node.'
+      - alert: AlloyGatewayUnavailable
+        expr: |
+          (sum(up{job="alloy",pod!~"alloy-agent-.+"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: alloy}
+        annotations:
+          summary: 'No Alloy OTLP gateway is reachable'
+          description: 'Check the Alloy gateway deployment and scrape target.'
+      - alert: AlloyConfigurationReloadFailed
+        expr: |
+          alloy_config_last_load_successful{job="alloy"} == 0
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy configuration rejected on {{ $labels.pod }}'
+          description: 'Check Alloy pod logs for the rejected configuration.'
+      - alert: AlloyLogEntriesDropped
+        expr: |
+          sum by(node,pod) (increase(loki_write_dropped_entries_total{job="alloy"}[10m])) > 0
+        for: 0s
+        labels: {severity: critical, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy dropped log entries on {{ $labels.node }}'
+          description: 'Check Alloy and Loki logs; drops may indicate ingestion rate limits or backpressure.'
+      - alert: AlloyRemoteWriteFailures
+        expr: |
+          increase(prometheus_remote_storage_samples_failed_total{job="alloy"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy remote write failed on {{ $labels.pod }}'
+          description: 'Check Alloy remote write connectivity and Prometheus availability.'
+      - alert: AlloyExporterSendFailedSpans
+        expr: |
+          increase(otelcol_exporter_send_failed_spans_total{job="alloy"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy span export failed on {{ $labels.pod }}'
+          description: 'Check Alloy logs and Tempo ingestion endpoint connectivity.'
+      - alert: AlloyExporterQueueSaturation
+        expr: |
+          otelcol_exporter_queue_size{job="alloy"} / (otelcol_exporter_queue_capacity{job="alloy"} > 0) > 0.8
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy {{ $labels.data_type }} queue over 80% on {{ $labels.pod }}'
+          description: 'Check downstream receivers and consider scaling Alloy or reducing ingest.'
+      - alert: LokiUnavailable
+        expr: |
+          (sum(up{job="loki"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: loki}
+        annotations:
+          summary: 'Loki metrics endpoint unavailable'
+          description: 'Check the Loki pod and scrape target.'
+      - alert: LokiChunkFlushFailures
+        expr: |
+          increase(loki_ingester_chunks_flush_failures_total{job="loki"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: loki}
+        annotations:
+          summary: 'Loki failed to flush chunks to object storage'
+          description: 'Check Loki ingester logs and object storage connectivity.'
+      - alert: LokiWALDiskFull
+        expr: |
+          increase(loki_ingester_wal_disk_full_failures_total{job="loki"}[10m]) > 0
+        for: 0s
+        labels: {severity: critical, component: monitoring, service: loki}
+        annotations:
+          summary: 'Loki WAL disk full'
+          description: 'Check the Loki PVC immediately. Acknowledged logs may not survive a restart.'
+      - alert: LokiDiscardedSamples
+        expr: |
+          sum by(reason) (increase(loki_discarded_samples_total{job="loki"}[10m])) > 0
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: loki}
+        annotations:
+          summary: 'Loki discarded samples ({{ $labels.reason }})'
+          description: 'Inspect Loki logs for rate limits, stream limits or invalid labels.'
+      - alert: LokiCompactorStalled
+        expr: |
+          time() - loki_compactor_apply_retention_last_successful_run_timestamp_seconds{job="loki"} > 3600 and on(instance) (time() - process_start_time_seconds{job="loki"} > 3600)
+        for: 15m
+        labels: {severity: warning, component: monitoring, service: loki}
+        annotations:
+          summary: 'Loki retention has not succeeded for over an hour'
+          description: 'Check Loki compactor logs and object storage access.'
+      - alert: TempoUnavailable
+        expr: |
+          (sum(up{job="tempo"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo metrics endpoint unavailable'
+          description: 'Check the Tempo pod and scrape target.'
+      - alert: TempoBlockFlushFailures
+        expr: |
+          increase(tempo_ingester_failed_flushes_total{job="tempo"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo failed to flush trace blocks'
+          description: 'Check Tempo ingester logs and object storage connectivity.'
+      - alert: TempoDiscardedSpans
+        expr: |
+          sum by(reason) (increase(tempo_discarded_spans_total{job="tempo"}[10m])) > 0
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo discarded spans ({{ $labels.reason }})'
+          description: 'Inspect Tempo logs for rate limits or oversized traces.'
+      - alert: TempoCompactionFailures
+        expr: |
+          increase(tempodb_compaction_errors_total{job="tempo"}[10m]) > 0 or increase(tempodb_retention_errors_total{job="tempo"}[10m]) > 0
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo compaction or retention errors'
+          description: 'Check Tempo compactor logs and object storage access.'
+      - alert: ThanosStoreSyncFailures
+        expr: |
+          increase(thanos_blocks_meta_sync_failures_total{job="thanos-storegateway"}[10m]) > 0
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: thanos}
+        annotations:
+          summary: 'Thanos Store Gateway metadata sync failed'
+          description: 'Check Store Gateway logs and object storage connectivity.'
+      - alert: ThanosCompactorOverdue
+        expr: |
+          time() - max(kube_cronjob_status_last_successful_time{namespace="monitoring",cronjob="thanos-compactor"}) > 108000 or absent(kube_cronjob_status_last_successful_time{namespace="monitoring",cronjob="thanos-compactor"})
+        for: 15m
+        labels: {severity: warning, component: monitoring, service: thanos}
+        annotations:
+          summary: 'No successful daily Thanos compaction in 30 hours'
+          description: 'Check the thanos-compactor CronJob history and logs.'
+      - alert: ThanosBucketErrors
+        expr: |
+          sum by(job,operation) (increase(thanos_objstore_bucket_operation_failures_total{job=~"thanos-.+"}[15m])) > 0
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: thanos}
+        annotations:
+          summary: 'Thanos bucket errors on {{ $labels.job }}'
+          description: 'Check Thanos component logs and bucket credentials/connectivity.'
+      - alert: ThanosQueryUnavailable
+        expr: |
+          (sum(up{job="thanos-query"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: monitoring, service: thanos}
+        annotations:
+          summary: 'Thanos Query metrics endpoint unavailable'
+          description: 'Check the Thanos Query deployment and scrape target.'
+      - alert: ThanosStoreMissing
+        expr: |
+          (sum(thanos_store_nodes_grpc_connections{job="thanos-query",store_type="store"}) or vector(0)) == 0 or (sum(thanos_store_nodes_grpc_connections{job="thanos-query",store_type="sidecar"}) or vector(0)) == 0
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: thanos}
+        annotations:
+          summary: 'Thanos Query missing Store Gateway or sidecar connection'
+          description: 'Check Store Gateway and sidecar health and Thanos Query target discovery.'

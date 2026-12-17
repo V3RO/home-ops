@@ -1,0 +1,130 @@
+rule_files:
+  - ../rules/kubernetes.yaml
+  - ../rules/monitoring.yaml
+  - ../rules/storage.yaml
+  - ../rules/thanos.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Ready drops to 0 for six minutes: pending at 5m, firing at 6m, cleared at 8m.
+  - interval: 1m
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="ctrl-01"}'
+        values: '1 0x6 1'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: KubernetesNodeNotReady
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: KubernetesNodeNotReady
+        exp_alerts:
+          - exp_labels:
+              alertname: KubernetesNodeNotReady
+              severity: critical
+              component: kubernetes
+              service: kubelet
+              node: ctrl-01
+            exp_annotations:
+              summary: 'Node ctrl-01 is not Ready'
+              description: 'Check Talos health and connectivity. Workloads and etcd redundancy may be affected.'
+      - eval_time: 8m
+        alertname: KubernetesNodeNotReady
+        exp_alerts: []
+
+  # Two nodes registered, node-exporter only on ctrl-01: missing fires for ctrl-02 only.
+  - interval: 1m
+    input_series:
+      - series: 'kube_node_info{node="ctrl-01"}'
+        values: '1x20'
+      - series: 'kube_node_info{node="ctrl-02"}'
+        values: '1x20'
+      - series: 'up{job="node-exporter",node="ctrl-01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NodeExporterMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: NodeExporterMissing
+              severity: warning
+              component: kubernetes
+              service: node-exporter
+              node: ctrl-02
+            exp_annotations:
+              summary: 'Missing node exporter on ctrl-02'
+              description: 'Check the DaemonSet and scrape target.'
+
+  # WAL disk full counter increments mid-test: silent before, firing at 6m.
+  - interval: 1m
+    input_series:
+      - series: 'loki_ingester_wal_disk_full_failures_total{job="loki"}'
+        values: '0x5 1x2'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LokiWALDiskFull
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: LokiWALDiskFull
+        exp_alerts:
+          - exp_labels:
+              alertname: LokiWALDiskFull
+              severity: critical
+              component: monitoring
+              service: loki
+              job: loki
+            exp_annotations:
+              summary: 'Loki WAL disk full'
+              description: 'Check the Loki PVC immediately. Acknowledged logs may not survive a restart.'
+
+  # 85% usage: Critical fires, High stays suppressed by the unless clause.
+  - interval: 1m
+    input_series:
+      - series: 'storage:node_used_ratio{node="ctrl-01"}'
+        values: '0.85x35'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: NodeStorageHigh
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: NodeStorageCritical
+        exp_alerts:
+          - exp_labels:
+              alertname: NodeStorageCritical
+              severity: critical
+              component: storage
+              node: ctrl-01
+            exp_annotations:
+              summary: 'Node ctrl-01 /var filesystem above 80% full'
+
+  # Sidecar down for six minutes: alert fires at 6m.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="thanos-sidecar"}'
+        values: '0x6'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ThanosSidecarUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: ThanosSidecarUnavailable
+              severity: critical
+              component: thanos
+              job: thanos-sidecar
+            exp_annotations:
+              summary: 'Thanos sidecar metrics unavailable'
+
+  # Sidecar series entirely absent: absent() fires with selector labels.
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ThanosSidecarUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: ThanosSidecarUnavailable
+              severity: critical
+              component: thanos
+              job: thanos-sidecar
+            exp_annotations:
+              summary: 'Thanos sidecar metrics unavailable'
