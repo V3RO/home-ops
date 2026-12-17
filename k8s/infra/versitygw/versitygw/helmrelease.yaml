@@ -85,12 +85,11 @@ spec:
         # AccessDenied and old backups/WALs are never pruned.
         tag: "v1.10.0"
 
-      replicaCount: 3
+      # Separate NFS clients can miss fresh objects and acknowledge deletes
+      # without removing them. Avoid overlapping gateways during upgrades.
+      replicaCount: 1
       strategy:
-        type: RollingUpdate
-        rollingUpdate:
-          maxSurge: 0
-          maxUnavailable: 1
+        type: Recreate
 
       auth:
         existingSecret: versitygw-credentials
@@ -174,16 +173,6 @@ spec:
         # that collided with its real Service hostname and broke CNPG
         # backups in production; see BOOTSTRAP.md for the full story.
         virtualDomain: "external-services.svc.cluster.local"
-
-      # Spread the 3 replicas across 3 distinct nodes since they share one RWX
-      # PVC and posix backend directory — colocating replicas defeats the point.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app.kubernetes.io/name: versitygw
 
       resources:
         limits:

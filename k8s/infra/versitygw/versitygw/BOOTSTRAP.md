@@ -95,11 +95,16 @@ never touches it. Verified against every real Host this gateway serves
 `admin.…`, `web.…`) — none match; only the intended
 `iam.external-services.svc.cluster.local` does.
 
-Note: the gateway runs with `replicaCount: 3` behind a single Service, and
-neither the internal nor the S3 IAM backend coordinate writes across
-replicas — each pod only locks in-process. Send account-management calls
-(create/update/delete access keys) consistently, and avoid firing concurrent
-admin requests at different pods, to avoid a lost update.
+Run one gateway with `Recreate` on the existing RWX claim. With multiple
+NFS clients, a gateway that previously saw a missing key could return 404
+for a new object or acknowledge a DELETE without removing it. IAM writes
+also rely on in-process locking. Do not scale out without retesting
+cross-replica reads, listings and deletes.
+
+Kubernetes can reschedule the pod on another node without moving data.
+Expect a brief S3 interruption during upgrades or rescheduling. After a
+rollout, verify one ready Service endpoint and test reads and deletes
+through the Service using disposable objects outside backup repositories.
 
 ---
 
