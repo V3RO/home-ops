@@ -1,0 +1,69 @@
+rule_files:
+  - ../rules/mesh.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Both listeners expected; only https is fully ready: the other listener
+  # alerts at 11m.
+  - interval: 1m
+    input_series:
+      - series: 'kube_httproute_parent{namespace="apps",route="demo",gateway="internal-gateway",listener="https"}'
+        values: '1x15'
+      - series: 'kube_httproute_parent{namespace="apps",route="demo",gateway="internal-gateway",listener="other"}'
+        values: '1x15'
+      - series: 'kube_httproute_accepted{namespace="apps",route="demo",gateway="internal-gateway",listener="https"}'
+        values: '1x15'
+      - series: 'kube_httproute_resolved{namespace="apps",route="demo",gateway="internal-gateway",listener="https"}'
+        values: '1x15'
+      - series: 'kube_httproute_programmed{namespace="apps",route="demo",gateway="internal-gateway",listener="https"}'
+        values: '1x15'
+      - series: 'kube_httproute_accepted{namespace="apps",route="demo",gateway="internal-gateway",listener="other"}'
+        values: '0x15'
+      - series: 'kube_httproute_resolved{namespace="apps",route="demo",gateway="internal-gateway",listener="other"}'
+        values: '0x15'
+      - series: 'kube_httproute_programmed{namespace="apps",route="demo",gateway="internal-gateway",listener="other"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: HTTPRouteNotReady
+        exp_alerts:
+          - exp_labels:
+              alertname: HTTPRouteNotReady
+              severity: warning
+              component: mesh
+              namespace: apps
+              route: demo
+              gateway: internal-gateway
+              listener: other
+            exp_annotations:
+              summary: 'apps/demo not ready on internal-gateway (other)'
+              description: 'Check Accepted, ResolvedRefs and Programmed conditions for this listener.'
+
+  # 10% 5xx on 1 rps of real HTTPS traffic (admin excluded): error rate
+  # alert fires at 16m; increasing span export suppresses the trace alert.
+  - interval: 1m
+    input_series:
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443_https",envoy_response_code_class="2"}'
+        values: '0+54x25'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443_https",envoy_response_code_class="5"}'
+        values: '0+6x25'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="admin",envoy_response_code_class="2"}'
+        values: '0+600x25'
+      - series: 'envoy_tracing_opentelemetry_spans_sent{service="internal-gateway"}'
+        values: '0+60x25'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: GatewayHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: GatewayHighErrorRate
+              severity: warning
+              component: mesh
+              service: internal-gateway
+            exp_annotations:
+              summary: 'Sustained HTTPS 5xx on internal-gateway'
+              description: 'Compare upstream timeouts with backend errors and traces.'
+      - eval_time: 16m
+        alertname: GatewayTraceExportSilent
+        exp_alerts: []

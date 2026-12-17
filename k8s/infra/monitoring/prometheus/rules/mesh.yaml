@@ -1,0 +1,129 @@
+groups:
+  - name: mesh.rules
+    interval: 1m
+    rules:
+      - record: mesh:route_ready
+        expr: max by(namespace,route,gateway,listener) (kube_httproute_accepted * kube_httproute_resolved * kube_httproute_programmed)
+      - record: mesh:https_requests:rate5m
+        expr: sum by(service) (rate(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*"}[5m]))
+      - record: mesh:https_5xx:rate5m
+        expr: sum by(service) (rate(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class="5"}[5m])) or (mesh:https_requests:rate5m * 0)
+      - record: mesh:https_p95_ms
+        expr: histogram_quantile(0.95, sum by(service,le) (rate(envoy_http_downstream_rq_time_bucket{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*"}[5m])))
+      - record: mesh:tcp_failures:rate10m
+        expr: sum by(destination_workload_namespace) (rate(istio_tcp_connections_failed_total{job="ztunnel",reporter="destination"}[10m]))
+      - record: mesh:tcp_opens:rate10m
+        expr: sum by(destination_workload_namespace) (rate(istio_tcp_connections_opened_total{job="ztunnel",reporter="destination"}[10m]))
+
+      - alert: IstiodUnavailable
+        expr: |
+          (sum(up{job="istiod"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: mesh}
+        annotations:
+          summary: 'Istiod metrics unavailable'
+          description: 'Check the control plane and endpoint discovery.'
+      - alert: ZtunnelUnavailable
+        expr: |
+          (sum(up{job="ztunnel"}) or vector(0)) < max(kube_daemonset_status_desired_number_scheduled{namespace="istio-system",daemonset="ztunnel"})
+        for: 5m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'Missing ztunnel metrics targets'
+          description: 'Inspect the ambient DaemonSet and scrape targets.'
+      - alert: IstioXDSDisconnected
+        expr: |
+          (sum(pilot_xds{job="istiod"}) or vector(0)) < sum(up{job="ztunnel"}) and on() (sum(up{job="istiod"}) > 0)
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'Fewer xDS connections than healthy ztunnels'
+          description: 'Check Istiod and ztunnel reconnect logs.'
+      - alert: MeshTCPFailuresHigh
+        expr: |
+          (mesh:tcp_failures:rate10m > 0.1) and (mesh:tcp_failures:rate10m > 0.1 * mesh:tcp_opens:rate10m)
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'Elevated TCP failures in {{ $labels.destination_workload_namespace }}'
+          description: 'Compare destination failures with opened connections and inspect workload readiness.'
+      - alert: KGatewayControllerUnavailable
+        expr: |
+          (sum(up{namespace="kgateway-system",service="kgateway"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: mesh}
+        annotations:
+          summary: 'kgateway controller metrics unavailable'
+          description: 'Check controller health and scrape discovery.'
+      - alert: KGatewayReconciliationFailures
+        expr: |
+          sum by(controller) (increase(kgateway_controller_reconciliations_total{service="kgateway",result="error"}[15m])) > 0
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'kgateway {{ $labels.controller }} reconciliation errors'
+          description: 'Inspect controller logs and resource conditions.'
+      - alert: GatewayProxyUnavailable
+        expr: |
+          (sum by(service) (up{service="internal-gateway",namespace="istio-ingress-internal"}) == 0 or absent(up{service="internal-gateway",namespace="istio-ingress-internal"})) or (sum by(service) (up{service="kgateway-external",namespace="kgateway-external"}) == 0 or absent(up{service="kgateway-external",namespace="kgateway-external"}))
+        for: 5m
+        labels: {severity: critical, component: mesh}
+        annotations:
+          summary: 'Gateway {{ $labels.service }} metrics unavailable'
+          description: 'Check Envoy availability and the metrics endpoint.'
+      - alert: GatewayNotProgrammed
+        expr: |
+          max by(namespace,gateway) (kube_gateway_programmed) == 0 or absent(kube_gateway_programmed{gateway="internal-gateway"}) or absent(kube_gateway_programmed{gateway="kgateway-external"})
+        for: 5m
+        labels: {severity: critical, component: mesh}
+        annotations:
+          summary: 'Gateway {{ $labels.gateway }} not programmed or missing'
+          description: 'Review Gateway listener conditions and controller status.'
+      - alert: HTTPRouteInventoryMissing
+        expr: |
+          absent(kube_httproute_parent)
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'HTTPRoute inventory missing'
+          description: 'Check the kube-state-metrics Gateway API collector.'
+      - alert: HTTPRouteNotReady
+        expr: |
+          max by(namespace,route,gateway,listener) (kube_httproute_parent) unless on(namespace,route,gateway,listener) (mesh:route_ready == 1)
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.route }} not ready on {{ $labels.gateway }} ({{ $labels.listener }})'
+          description: 'Check Accepted, ResolvedRefs and Programmed conditions for this listener.'
+      - alert: GatewayHighErrorRate
+        expr: |
+          mesh:https_5xx:rate5m > 0.05 * mesh:https_requests:rate5m and mesh:https_5xx:rate5m > 0.016
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'Sustained HTTPS 5xx on {{ $labels.service }}'
+          description: 'Compare upstream timeouts with backend errors and traces.'
+      - alert: GatewayHighLatency
+        expr: |
+          mesh:https_p95_ms > 2000 and mesh:https_requests:rate5m > 0.1
+        for: 15m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'HTTPS p95 over two seconds on {{ $labels.service }}'
+          description: 'Inspect slow requests in Tempo and backend saturation.'
+      - alert: GatewayUpstreamConnectionFailures
+        expr: |
+          sum by(service,envoy_cluster_name) (increase(envoy_cluster_upstream_cx_connect_fail{service=~"internal-gateway|kgateway-external"}[5m])) > 10
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'Repeated connection failures from {{ $labels.service }} to {{ $labels.envoy_cluster_name }}'
+          description: 'Check backend endpoints and service readiness.'
+      - alert: GatewayTraceExportSilent
+        expr: |
+          (mesh:https_requests:rate5m > 0.1) unless on(service) (sum by(service) (increase(envoy_tracing_opentelemetry_spans_sent{service=~"internal-gateway|kgateway-external"}[10m])) > 0)
+        for: 15m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'No outgoing spans despite traffic on {{ $labels.service }}'
+          description: 'Verify the listener tracing provider and Alloy OTLP receiver.'

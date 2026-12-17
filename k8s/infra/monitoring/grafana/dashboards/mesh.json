@@ -1,0 +1,754 @@
+{
+   "editable" : true,
+   "panels" : [
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 0,
+            "y" : 0
+         },
+         "id" : 1,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(up{job=\"ztunnel\"})",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Healthy ztunnels",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 6,
+            "y" : 0
+         },
+         "id" : 2,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(pilot_xds{job=\"istiod\"})",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "xDS connections",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 12,
+            "y" : 0
+         },
+         "id" : 3,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(kube_gateway_programmed)",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Programmed gateways",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 18,
+            "y" : 0
+         },
+         "id" : 4,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(mesh:route_ready)",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Ready HTTPRoute attachments",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 8
+         },
+         "id" : 5,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "mesh:https_requests:rate5m",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "HTTPS requests per second",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "percentunit"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 8
+         },
+         "id" : 6,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "mesh:https_5xx:rate5m / mesh:https_requests:rate5m",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "HTTPS 5xx fraction",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ms"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 16
+         },
+         "id" : 7,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "mesh:https_p95_ms",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "HTTPS p95 latency (ms)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 16
+         },
+         "id" : 8,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(service) (rate(envoy_tracing_opentelemetry_spans_sent{service=~\"internal-gateway|kgateway-external\"}[5m]))",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Outgoing spans per second",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 24
+         },
+         "id" : 9,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "topk(8,sum by(service,envoy_cluster_name) (rate(envoy_cluster_upstream_rq_timeout{service=~\"internal-gateway|kgateway-external\"}[5m])))",
+               "legendFormat" : "{{service}} / {{envoy_cluster_name}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Upstream timeouts per second",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 24
+         },
+         "id" : 10,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(service) (rate(envoy_cluster_upstream_cx_connect_fail{service=~\"internal-gateway|kgateway-external\"}[5m]))",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Upstream connection failures per second",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 32
+         },
+         "id" : 11,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "topk(10,mesh:tcp_opens:rate10m)",
+               "legendFormat" : "{{destination_workload_namespace}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "TCP opens by destination",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 32
+         },
+         "id" : 12,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "topk(10,mesh:tcp_failures:rate10m)",
+               "legendFormat" : "{{destination_workload_namespace}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "TCP failures by destination",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 40
+         },
+         "id" : 13,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(type) (rate(pilot_xds_pushes{job=\"istiod\"}[5m]))",
+               "legendFormat" : "{{type}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Istiod xDS pushes per second",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 40
+         },
+         "id" : 14,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(reason) (increase(istio_xds_connection_terminations_total{job=\"ztunnel\"}[15m]))",
+               "legendFormat" : "{{reason}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "ztunnel xDS disconnects (15m)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 48
+         },
+         "id" : 15,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(result) (increase(kgateway_controller_reconciliations_total{service=\"kgateway\"}[15m]))",
+               "legendFormat" : "{{result}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "kgateway reconciliations (15m)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 48
+         },
+         "id" : 16,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(gateway) (mesh:route_ready)",
+               "legendFormat" : "{{gateway}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Ready attachments by gateway",
+         "type" : "timeseries"
+      }
+   ],
+   "refresh" : "1m",
+   "schemaVersion" : 39,
+   "tags" : [
+      "mesh"
+   ],
+   "time" : {
+      "from" : "now-3h",
+      "to" : "now"
+   },
+   "timezone" : "browser",
+   "title" : "Istio Ambient & kgateway",
+   "uid" : "homelab-mesh",
+   "version" : 1
+}

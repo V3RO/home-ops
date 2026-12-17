@@ -14,3 +14,5 @@ data:
 {{ .Files.Get "dashboards/credentials.json" | indent 4 }}
   database.json: |-
 {{ .Files.Get "dashboards/database.json" | indent 4 }}
+  mesh.json: |-
+{{ .Files.Get "dashboards/mesh.json" | indent 4 }}
