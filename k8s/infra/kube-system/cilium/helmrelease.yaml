@@ -25,8 +25,28 @@ spec:
       remediateLastFailure: true
   values:
     cilium:
+      # Keep the CNI independent of monitoring CRDs; Prometheus owns the monitors.
+      updateStrategy:
+        rollingUpdate:
+          maxUnavailable: 1
+      prometheus:
+        enabled: true
+        metricsService: true
       operator:
         replicas: 1
+        prometheus:
+          enabled: true
+          metricsService: true
+      hubble:
+        enabled: true
+        metrics:
+          enabled:
+            - dns
+            - drop
+            - tcp
+            - flow
+            - icmp
+            - port-distribution
 
       ipam:
         mode: kubernetes
