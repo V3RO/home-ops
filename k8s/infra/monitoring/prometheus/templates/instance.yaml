@@ -51,7 +51,10 @@ spec:
       memory: 5Gi
   containers:
     - name: storage-summary
-{{ index .Values.prometheus.server.sidecarContainers "storage-summary" | toYaml | indent 6 }}
+{{- $summary := deepCopy (index .Values.prometheus.server.sidecarContainers "storage-summary") }}
+{{- $script := first $summary.args | replace "import ssl" "import signal\nimport ssl" | replace "HTTPServer(('127.0.0.1', 9836), Handler).serve_forever()" "signal.signal(signal.SIGTERM, lambda *_: exit(0))\nHTTPServer(('127.0.0.1', 9836), Handler).serve_forever()" }}
+{{- $_ := set $summary "args" (list $script) }}
+{{ $summary | toYaml | indent 6 }}
   thanos:
     image: quay.io/thanos/thanos:v0.42.5
     version: v0.42.5
@@ -78,3 +81,6 @@ spec:
     - name: http
       port: 9090
       targetPort: 9090
+    - name: grpc
+      port: 10901
+      targetPort: 10901

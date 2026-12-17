@@ -57,7 +57,7 @@ spec:
           static:
             - prometheus-thanos-sidecar.monitoring.svc.cluster.local:10901
             # Temporary during handoff: query both heads until the legacy block is in S3.
-            - prometheus-operated.monitoring.svc.cluster.local:10901
+            - prometheus-shadow.monitoring.svc.cluster.local:10901
         resources:
           requests:
             cpu: 50m
