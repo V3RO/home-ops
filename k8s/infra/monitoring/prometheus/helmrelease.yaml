@@ -27,6 +27,50 @@ spec:
   values:
     kube-state-metrics:
       replicas: 1
+      # Controller metrics alone omit some CreatedOnce resources.
+      rbac:
+        extraRules:
+          - apiGroups: [external-secrets.io]
+            resources: [externalsecrets]
+            verbs: [list, watch]
+      customResourceState:
+        enabled: true
+        config:
+          kind: CustomResourceStateMetrics
+          spec:
+            resources:
+              - groupVersionKind:
+                  group: external-secrets.io
+                  version: v1
+                  kind: ExternalSecret
+                metricNamePrefix: kube_externalsecret
+                labelsFromPath:
+                  name: [metadata, name]
+                  resource_namespace: [metadata, namespace]
+                metrics:
+                  - name: info
+                    help: ExternalSecret refresh policy and interval
+                    each:
+                      type: Info
+                      info:
+                        path: [spec]
+                        labelsFromPath:
+                          policy: [refreshPolicy]
+                          refresh_interval: [refreshInterval]
+                  - name: ready
+                    help: Whether the ExternalSecret is ready
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, conditions, '[type=Ready]', status]
+                        nilIsZero: true
+                  - name: refresh_timestamp_seconds
+                    help: Last successful ExternalSecret refresh
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, refreshTime]
+                        nilIsZero: true
     prometheus-node-exporter:
       rbac:
         pspEnabled: false
