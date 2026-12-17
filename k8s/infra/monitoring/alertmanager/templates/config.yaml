@@ -5,11 +5,32 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   route:
-    receiver: local-only
-    groupBy: [cluster, namespace, alertname]
+    # Also catch alerts with missing or unknown severity.
+    receiver: discord-info
+    groupBy: [cluster, namespace, alertname, severity]
     groupWait: 30s
     groupInterval: 5m
     repeatInterval: 12h
-  # Keep alerts visible in the API without sending notifications until a receiver is configured.
+    routes:
+      - receiver: discord-critical
+        matchers:
+          - name: severity
+            matchType: '='
+            value: critical
+        groupWait: 10s
+        repeatInterval: 1h
+      - receiver: discord-warning
+        matchers:
+          - name: severity
+            matchType: '='
+            value: warning
+        repeatInterval: 6h
   receivers:
-    - name: local-only
+    {{- range $severity := list "info" "warning" "critical" }}
+    - name: discord-{{ $severity }}
+      discordConfigs:
+        - apiURL:
+            name: alertmanager-discord
+            key: {{ $severity }}
+          sendResolved: true
+    {{- end }}
