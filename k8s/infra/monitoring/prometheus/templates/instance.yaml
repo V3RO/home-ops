@@ -26,6 +26,10 @@ spec:
         name: alertmanager
         port: http
         apiVersion: v2
+        alertRelabelings:
+          - action: drop
+            sourceLabels: [migration]
+            regex: shadow
   arbitraryFSAccessThroughSMs:
     deny: true
   serviceMonitorNamespaceSelector: {}
