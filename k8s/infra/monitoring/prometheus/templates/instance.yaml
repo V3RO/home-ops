@@ -56,6 +56,9 @@ spec:
     image: quay.io/thanos/thanos:v0.42.5
     version: v0.42.5
     blockSize: 2h
+    objectStorageConfig:
+      name: thanos-objstore
+      key: objstore.yml
     resources:
       requests:
         cpu: 25m
