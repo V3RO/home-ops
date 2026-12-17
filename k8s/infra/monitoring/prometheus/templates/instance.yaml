@@ -11,7 +11,7 @@ spec:
   enableRemoteWriteReceiver: true
   scrapeInterval: 1m
   evaluationInterval: 1m
-  retention: 1d
+  retention: 3d
   retentionSize: 10GB
   disableCompaction: true
   externalLabels:
@@ -56,7 +56,37 @@ spec:
       memory: 2Gi
     limits:
       memory: 5Gi
+  # One-time migration: preserve the old UID's private upload staging directory.
+  initContainers:
+    - name: migrate-thanos-staging
+      image: busybox:1.37.0
+      command: [sh, -ec]
+      args:
+        - |
+          cd /prometheus
+          if [ -d thanos ] && [ "$(stat -c %u thanos)" = 1001 ]; then
+            test ! -e thanos-legacy-1001
+            mv thanos thanos-legacy-1001
+          fi
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: prometheus-homelab-db
+          mountPath: /prometheus
+          subPath: prometheus-db
   containers:
+    # Hard-linking TSDB chunks requires the same UID as Prometheus.
+    - name: thanos-sidecar
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
     - name: storage-summary
 {{ .Values.storageSummary | toYaml | indent 6 }}
   thanos:
