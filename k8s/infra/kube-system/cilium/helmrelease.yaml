@@ -39,6 +39,12 @@ spec:
           metricsService: true
       hubble:
         enabled: true
+        relay:
+          enabled: true
+          prometheus:
+            enabled: true
+        ui:
+          enabled: true
         metrics:
           enabled:
             - dns

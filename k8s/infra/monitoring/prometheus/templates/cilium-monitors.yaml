@@ -1,4 +1,4 @@
-{{- range $job := list "cilium-agent" "cilium-operator" "hubble" }}
+{{- range $job := list "cilium-agent" "cilium-operator" "hubble" "hubble-relay" }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
@@ -12,7 +12,11 @@ spec:
     matchNames: [kube-system]
   selector:
     matchLabels:
+      {{- if eq $job "hubble-relay" }}
+      k8s-app: hubble-relay
+      {{- else }}
       app.kubernetes.io/name: {{ $job }}
+      {{- end }}
   endpoints:
     - port: {{ if eq $job "hubble" }}hubble-metrics{{ else }}metrics{{ end }}
       interval: 1m

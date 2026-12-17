@@ -250,6 +250,7 @@ spec:
           - blueprint-coder
           - blueprint-radar
           - blueprint-valkey-admin
+          - blueprint-hubble
           - blueprint-thanos
           - blueprint-thanos-bucket
           - blueprint-tekton
@@ -394,6 +395,17 @@ spec:
               slug: valkey-admin
               metaLaunchUrl: https://valkey-admin.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/valkey.svg
+            access: admin
+          - name: hubble
+            provider:
+              name: Hubble
+              externalHost: https://hubble.schober.dev
+              mode: forward_single
+            application:
+              name: Hubble
+              slug: hubble
+              metaLaunchUrl: https://hubble.schober.dev
+              icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/cilium.svg
             access: admin
           - name: thanos
             provider:
