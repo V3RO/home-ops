@@ -35,6 +35,14 @@ spec:
         # Disable auth for homelab simplicity
         auth_enabled: false
 
+        ingester:
+          wal:
+            enabled: true
+            dir: /var/loki/wal
+            # Leave room for the rest of the single binary under its 2Gi limit.
+            replay_memory_ceiling: 768MB
+            flush_on_shutdown: false
+
         # Simple schema config for homelab
         schemaConfig:
           configs:
@@ -94,8 +102,8 @@ spec:
       gateway:
         enabled: false
 
-      # Single binary mode; data lives in S3, so /var/loki is a scratch
-      # emptyDir (WAL, TSDB index cache, compactor working dir).
+      # Use a standalone claim to keep the existing StatefulSet's immutable
+      # volumeClaimTemplates unchanged. S3 still holds the retained data.
       singleBinary:
         replicas: 1
         resources:
@@ -111,11 +119,10 @@ spec:
         extraEnvFrom:
           - secretRef:
               name: loki-s3
-        # With persistence disabled the chart mounts nothing at /var/loki;
-        # give it an emptyDir for the WAL and scratch data.
         extraVolumes:
           - name: storage
-            emptyDir: {}
+            persistentVolumeClaim:
+              claimName: loki-storage
         extraVolumeMounts:
           - name: storage
             mountPath: /var/loki

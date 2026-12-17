@@ -15,6 +15,7 @@ spec:
   prune: true
   dependsOn:
     - name: namespaces
+    - name: longhorn
     # Loki stores chunks in the versitygw `loki` bucket
     - name: versitygw
     # loki-s3 ExternalSecret
