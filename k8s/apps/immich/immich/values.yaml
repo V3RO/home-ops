@@ -82,6 +82,28 @@ immich:
   machine-learning:
     controllers:
       main:
+        strategy: Recreate
+        # Temporary: remove the seed container and source mount after verification.
+        initContainers:
+          seed-cache:
+            image:
+              repository: docker.io/library/alpine
+              tag: "3.23.3"
+            command: [sh, -ec]
+            args:
+              - |
+                cd /cache
+                if [ -f .seeded-from-longhorn ]; then exit 0; fi
+                for model in clip/ViT-B-32__openai/textual ocr/PP-OCRv5_mobile/recognition facial-recognition/buffalo_l/recognition; do
+                  test -s "/source/$model/model.onnx"
+                done
+                for dir in clip ocr facial-recognition huggingface-xet matplotlib-config; do
+                  cp -a "/source/$dir" .
+                  diff -qr "/source/$dir" "$dir"
+                done
+                sync
+                touch .seeded-from-longhorn
+                echo 'Verified Longhorn model cache on iSCSI'
         containers:
           main:
             image:
@@ -112,7 +134,18 @@ immich:
       cache:
         enabled: true
         type: persistentVolumeClaim
+        existingClaim: immich-ml-cache-iscsi
+        globalMounts:
+          - path: /cache
+      source:
+        enabled: true
+        type: persistentVolumeClaim
         existingClaim: immich-ml-cache
+        advancedMounts:
+          main:
+            seed-cache:
+              - path: /source
+                readOnly: true
       ca-bundle:
         enabled: true
         type: configMap
@@ -159,11 +192,17 @@ persistence:
     accessMode: ReadWriteMany
     size: 500Gi
     storageClass: truenas-nfs-media
+  # Retain the original Longhorn claim for rollback.
   immich-ml-cache:
     enabled: true
     accessMode: ReadWriteOnce
     size: 5Gi
     storageClass: longhorn
+  immich-ml-cache-iscsi:
+    enabled: true
+    accessMode: ReadWriteOnce
+    size: 10Gi
+    storageClass: truenas-iscsi-block
 
 # External Secrets (Bitwarden)
 externalSecret:
