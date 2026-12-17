@@ -33,6 +33,9 @@ spec:
       persistence:
         enabled: false
 
+      podLabels:
+        monitoring.schober.dev/storage: longhorn
+
       tempo:
         resources:
           requests:
