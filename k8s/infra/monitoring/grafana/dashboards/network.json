@@ -1,0 +1,679 @@
+{
+   "editable" : true,
+   "links" : [
+      {
+         "asDropdown" : false,
+         "icon" : "external link",
+         "includeVars" : false,
+         "keepTime" : false,
+         "tags" : [],
+         "targetBlank" : true,
+         "title" : "Hubble UI",
+         "type" : "link",
+         "url" : "https://hubble.schober.dev"
+      }
+   ],
+   "panels" : [
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 0,
+            "y" : 0
+         },
+         "id" : 1,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(up{job=\"cilium-agent\"})",
+               "instant" : true,
+               "legendFormat" : "Agents",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Healthy agents",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 6,
+            "y" : 0
+         },
+         "id" : 2,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(up{job=\"cilium-operator\"})",
+               "instant" : true,
+               "legendFormat" : "Operator",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Operator",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 12,
+            "y" : 0
+         },
+         "id" : 3,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "network:hubble_relay_healthy_peers",
+               "instant" : true,
+               "legendFormat" : "Ready or idle",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Relay peers",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 18,
+            "y" : 0
+         },
+         "id" : 4,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(network:hubble_flows_per_second:rate5m)",
+               "instant" : true,
+               "legendFormat" : "Flows",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Observed flows",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 8
+         },
+         "id" : 5,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(node) (network:hubble_flows_per_second:rate5m)",
+               "legendFormat" : "{{node}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Flows by node",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 8
+         },
+         "id" : 6,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(verdict) (network:hubble_flows_per_second:rate5m)",
+               "legendFormat" : "{{verdict}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Flows by verdict",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 16
+         },
+         "id" : 7,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(reason) (network:hubble_drops_per_second:rate5m)",
+               "legendFormat" : "{{reason}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Drops by reason",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 16
+         },
+         "id" : 8,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(flag) (rate(hubble_tcp_flags_total{job=\"hubble\"}[5m]))",
+               "legendFormat" : "{{flag}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "TCP flags",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 24
+         },
+         "id" : 9,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(node,source) (rate(hubble_lost_events_total{job=\"hubble\"}[5m]))",
+               "legendFormat" : "{{node}} / {{source}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Lost observation events",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 24
+         },
+         "id" : 10,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(status) (hubble_relay_pool_peer_connection_status{job=\"hubble-relay\"})",
+               "legendFormat" : "{{status}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Relay peer states",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "percentunit"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 32
+         },
+         "id" : 11,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "network:cilium_ipam_used_ratio",
+               "legendFormat" : "{{node}} / {{family}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "IP address utilization",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "percentunit"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 32
+         },
+         "id" : 12,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "topk(5, max by(node,map_name) (cilium_bpf_map_pressure{job=\"cilium-agent\"}))",
+               "legendFormat" : "{{node}} / {{map_name}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Highest BPF map pressure",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 40
+         },
+         "id" : 13,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(endpoint_state) (cilium_endpoint_state{job=\"cilium-agent\"})",
+               "legendFormat" : "{{endpoint_state}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Endpoint state",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 40
+         },
+         "id" : 14,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(outcome) (rate(cilium_endpoint_regenerations_total{job=\"cilium-agent\"}[5m]))",
+               "legendFormat" : "{{outcome}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Endpoint regenerations",
+         "type" : "timeseries"
+      }
+   ],
+   "refresh" : "1m",
+   "schemaVersion" : 39,
+   "tags" : [
+      "network"
+   ],
+   "time" : {
+      "from" : "now-3h",
+      "to" : "now"
+   },
+   "timezone" : "browser",
+   "title" : "Cilium & Hubble",
+   "uid" : "homelab-network",
+   "version" : 1
+}

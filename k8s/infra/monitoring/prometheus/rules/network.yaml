@@ -1,0 +1,85 @@
+groups:
+  - name: network.rules
+    interval: 1m
+    rules:
+      - record: network:hubble_flows_per_second:rate5m
+        expr: sum by(node,verdict) (rate(hubble_flows_processed_total{job="hubble"}[5m]))
+      - record: network:hubble_drops_per_second:rate5m
+        expr: sum by(node,reason) (rate(hubble_drop_total{job="hubble"}[5m]))
+      - record: network:cilium_ipam_used_ratio
+        expr: sum by(node,family) (cilium_ip_addresses{job="cilium-agent"}) / (sum by(node,family) (cilium_ipam_capacity{job="cilium-agent"}) > 0)
+      - record: network:hubble_relay_healthy_peers
+        expr: sum(hubble_relay_pool_peer_connection_status{job="hubble-relay",status=~"READY|IDLE"})
+
+      - alert: CiliumAgentUnavailable
+        expr: |
+          max by(node) (kube_node_info) unless on(node) (up{job="cilium-agent"} == 1)
+        for: 5m
+        labels: {severity: critical, component: network, service: cilium}
+        annotations:
+          summary: 'Cilium agent metrics missing on {{ $labels.node }}'
+          description: 'Check agent status, node readiness and the metrics endpoint.'
+      - alert: CiliumOperatorUnavailable
+        expr: |
+          (sum(up{job="cilium-operator"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: warning, component: network, service: cilium}
+        annotations:
+          summary: 'Cilium operator metrics unavailable'
+          description: 'Check the operator Deployment and ServiceMonitor.'
+      - alert: CiliumEndpointRegenerationFailures
+        expr: |
+          sum by(node) (increase(cilium_endpoint_regenerations_total{job="cilium-agent",outcome="fail"}[10m])) > 0
+        for: 5m
+        labels: {severity: warning, component: network, service: cilium}
+        annotations:
+          summary: 'Endpoint regeneration failed on {{ $labels.node }}'
+          description: 'Inspect Cilium agent logs and endpoint state.'
+      - alert: CiliumBPFMapPressure
+        expr: |
+          max by(node,map_name) (cilium_bpf_map_pressure{job="cilium-agent"}) > 0.9
+        for: 10m
+        labels: {severity: warning, component: network, service: cilium}
+        annotations:
+          summary: 'BPF map {{ $labels.map_name }} above 90% on {{ $labels.node }}'
+          description: 'Review map occupancy and connection growth.'
+      - alert: CiliumIPAMCapacityLow
+        expr: |
+          network:cilium_ipam_used_ratio > 0.85
+        for: 15m
+        labels: {severity: warning, component: network, service: cilium}
+        annotations:
+          summary: '{{ $labels.family }} addresses above 85% on {{ $labels.node }}'
+          description: 'Review node pod density and free addresses.'
+      - alert: HubbleMetricsMissing
+        expr: |
+          max by(node) (kube_node_info) unless on(node) (up{job="hubble"} == 1)
+        for: 10m
+        labels: {severity: warning, component: network, service: hubble}
+        annotations:
+          summary: 'Hubble metrics missing on {{ $labels.node }}'
+          description: 'Verify the Hubble metrics endpoint on the agent.'
+      - alert: HubbleLostEvents
+        expr: |
+          sum by(node,source) (increase(hubble_lost_events_total{job="hubble",source=~"observer_events_queue|perf_event_ring_buffer"}[10m])) > 0
+        for: 5m
+        labels: {severity: warning, component: network, service: hubble}
+        annotations:
+          summary: 'Hubble lost events on {{ $labels.node }} ({{ $labels.source }})'
+          description: 'Check agent load and event queue pressure, not rolling flow history.'
+      - alert: HubbleRelayUnavailable
+        expr: |
+          (sum(up{job="hubble-relay"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: warning, component: network, service: hubble-relay}
+        annotations:
+          summary: 'Hubble Relay metrics unavailable'
+          description: 'Inspect the Relay Deployment and metrics service.'
+      - alert: HubblePeerDisconnected
+        expr: |
+          (network:hubble_relay_healthy_peers or vector(0)) < count(max by(node) (kube_node_info)) and on() (sum(up{job="hubble-relay"}) > 0)
+        for: 10m
+        labels: {severity: warning, component: network, service: hubble-relay}
+        annotations:
+          summary: 'Hubble Relay has fewer peers than cluster nodes'
+          description: 'Check Relay peer discovery and agent TLS connectivity.'

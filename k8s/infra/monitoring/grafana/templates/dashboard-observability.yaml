@@ -6,3 +6,5 @@ metadata:
 data:
   observability.json: |-
 {{ .Files.Get "dashboards/observability.json" | indent 4 }}
+  network.json: |-
+{{ .Files.Get "dashboards/network.json" | indent 4 }}

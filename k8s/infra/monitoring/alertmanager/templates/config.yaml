@@ -9,7 +9,13 @@ spec:
         - {name: alertname, matchType: '=', value: KubernetesNodeNotReady}
         - {name: node, matchType: '=~', value: '.+'}
       targetMatch:
-        - {name: alertname, matchType: '=~', value: 'NodeExporterMissing|KubeletMetricsMissing|AlloyAgentMissing'}
+        - {name: alertname, matchType: '=~', value: 'NodeExporterMissing|KubeletMetricsMissing|AlloyAgentMissing|CiliumAgentUnavailable|HubbleMetricsMissing'}
+      equal: [cluster, node]
+    - sourceMatch:
+        - {name: alertname, matchType: '=', value: CiliumAgentUnavailable}
+        - {name: node, matchType: '=~', value: '.+'}
+      targetMatch:
+        - {name: alertname, matchType: '=', value: HubbleMetricsMissing}
       equal: [cluster, node]
     - sourceMatch:
         - {name: alertname, matchType: '=', value: ThanosQueryUnavailable}
@@ -49,5 +55,5 @@ spec:
           message: |-
             {{ `**Cluster:** {{ .CommonLabels.cluster }} | **Firing:** {{ len .Alerts.Firing }} | **Resolved:** {{ len .Alerts.Resolved }}` }}
             {{ `{{ range $i, $a := .Alerts }}{{ if lt $i 8 }}{{ printf "\n" }}- [{{ $a.Status }}] {{ $a.Annotations.summary }}{{ with $a.Annotations.description }}: {{ . }}{{ end }}{{ end }}{{ end }}` }}
-            {{ `{{ if eq .CommonLabels.component "storage" }}[Storage dashboard](https://grafana.schober.dev/d/homelab-storage){{ else if or (eq .CommonLabels.component "monitoring") (eq .CommonLabels.component "thanos") }}[Observability dashboard](https://grafana.schober.dev/d/homelab-observability){{ else }}[Alerts](https://grafana.schober.dev/alerting/list){{ end }}` }}
+            {{ `{{ if eq .CommonLabels.component "storage" }}[Storage dashboard](https://grafana.schober.dev/d/homelab-storage){{ else if or (eq .CommonLabels.component "monitoring") (eq .CommonLabels.component "thanos") }}[Observability dashboard](https://grafana.schober.dev/d/homelab-observability){{ else if eq .CommonLabels.component "network" }}[Network dashboard](https://grafana.schober.dev/d/homelab-network) | [Hubble](https://hubble.schober.dev){{ else }}[Alerts](https://grafana.schober.dev/alerting/list){{ end }}` }}
     {{- end }}

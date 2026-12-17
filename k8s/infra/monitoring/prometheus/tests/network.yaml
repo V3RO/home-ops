@@ -1,0 +1,56 @@
+rule_files:
+  - ../rules/network.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Two nodes, relay up; one peer drops IDLE at 10m: pending, then firing at 22m.
+  - interval: 1m
+    input_series:
+      - series: 'kube_node_info{node="ctrl-01"}'
+        values: '1x30'
+      - series: 'kube_node_info{node="ctrl-02"}'
+        values: '1x30'
+      - series: 'up{job="hubble-relay"}'
+        values: '1x30'
+      - series: 'hubble_relay_pool_peer_connection_status{job="hubble-relay",status="READY"}'
+        values: '1x30'
+      - series: 'hubble_relay_pool_peer_connection_status{job="hubble-relay",status="IDLE"}'
+        values: '1x10 0x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HubblePeerDisconnected
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: HubblePeerDisconnected
+        exp_alerts:
+          - exp_labels:
+              alertname: HubblePeerDisconnected
+              severity: warning
+              component: network
+              service: hubble-relay
+            exp_annotations:
+              summary: 'Hubble Relay has fewer peers than cluster nodes'
+              description: 'Check Relay peer discovery and agent TLS connectivity.'
+
+  # 90/100 IPv4 addresses used: ratio 0.9 > 0.85, fires at 16m.
+  - interval: 1m
+    input_series:
+      - series: 'cilium_ip_addresses{job="cilium-agent",node="ctrl-01",family="ipv4"}'
+        values: '90x20'
+      - series: 'cilium_ipam_capacity{job="cilium-agent",node="ctrl-01",family="ipv4"}'
+        values: '100x20'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: CiliumIPAMCapacityLow
+        exp_alerts:
+          - exp_labels:
+              alertname: CiliumIPAMCapacityLow
+              severity: warning
+              component: network
+              service: cilium
+              node: ctrl-01
+              family: ipv4
+            exp_annotations:
+              summary: 'ipv4 addresses above 85% on ctrl-01'
+              description: 'Review node pod density and free addresses.'
