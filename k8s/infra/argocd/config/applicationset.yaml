@@ -39,3 +39,12 @@ spec:
             duration: 5s
             factor: 2
             maxDuration: 3m
+  # Immich 0.13.4 references a remote common schema that Helm refuses to
+  # resolve. Remove this exception when the upstream chart bundles it.
+  templatePatch: |
+    {{- if eq .path.path "k8s/apps/immich/immich" }}
+    spec:
+      source:
+        helm:
+          skipSchemaValidation: true
+    {{- end }}
