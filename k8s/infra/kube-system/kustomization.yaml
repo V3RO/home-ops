@@ -5,4 +5,5 @@ resources:
   - ./cilium/ks.yaml
   - ./gateway-api/ks.yaml
   - ./headlamp/ks.yaml
+  - ./hubble-route/ks.yaml
   - ./snapshot-controller/ks.yaml
