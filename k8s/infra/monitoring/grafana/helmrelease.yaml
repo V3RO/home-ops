@@ -141,7 +141,7 @@ spec:
           provider:
             folder: CloudNativePG
             allowUiUpdates: true
-        # Keep existing Grafana-managed storage alerts and their notification routing.
+        # Keep file provisioning available for future Grafana-managed alerts.
         alerts:
           enabled: true
           label: grafana_alert
