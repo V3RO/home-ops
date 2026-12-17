@@ -20,6 +20,12 @@ spec:
   prometheusExternalLabelName: ""
   replicaExternalLabelName: prometheus_replica
   serviceDiscoveryRole: EndpointSlice
+  alerting:
+    alertmanagers:
+      - namespace: {{ .Release.Namespace }}
+        name: alertmanager
+        port: http
+        apiVersion: v2
   arbitraryFSAccessThroughSMs:
     deny: true
   serviceMonitorNamespaceSelector: {}

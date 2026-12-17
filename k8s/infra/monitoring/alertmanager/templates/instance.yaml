@@ -1,0 +1,64 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata:
+  name: homelab
+  namespace: {{ .Release.Namespace }}
+spec:
+  image: quay.io/prometheus/alertmanager:v0.35.1-distroless
+  version: v0.35.1
+  replicas: 1
+  retention: 120h
+  logLevel: info
+  automountServiceAccountToken: false
+  alertmanagerConfiguration:
+    name: homelab-routing
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  storage:
+    volumeClaimTemplate:
+      spec:
+        storageClassName: longhorn
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/instance: homelab
+spec:
+  selector:
+    app.kubernetes.io/name: alertmanager
+    alertmanager: homelab
+  ports:
+    - name: http
+      port: 9093
+      targetPort: 9093
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: alertmanager
+  namespace: {{ .Release.Namespace }}
+  labels:
+    monitoring.schober.dev/instance: homelab
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+      app.kubernetes.io/instance: homelab
+  endpoints:
+    - port: http
+      interval: 30s
+      relabelings:
+        - targetLabel: job
+          replacement: alertmanager

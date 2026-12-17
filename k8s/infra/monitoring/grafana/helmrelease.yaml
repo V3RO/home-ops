@@ -110,6 +110,14 @@ spec:
               jsonData:
                 timeInterval: 1m
                 prometheusType: Prometheus
+            - name: Alertmanager
+              type: alertmanager
+              uid: homelab-alertmanager
+              url: http://alertmanager.monitoring.svc.cluster.local:9093
+              access: proxy
+              jsonData:
+                implementation: prometheus
+                handleGrafanaManagedAlerts: false
             - name: Loki
               type: loki
               uid: P8E80F9AEF21F6940
@@ -133,8 +141,7 @@ spec:
           provider:
             folder: CloudNativePG
             allowUiUpdates: true
-        # Grafana-managed alerts (Alertmanager is disabled in the Prometheus
-        # release; provisioned alert ConfigMaps carry grafana_alert=1).
+        # Keep existing Grafana-managed storage alerts and their notification routing.
         alerts:
           enabled: true
           label: grafana_alert
