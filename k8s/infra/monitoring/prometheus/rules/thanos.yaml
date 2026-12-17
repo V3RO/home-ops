@@ -1,0 +1,28 @@
+groups:
+  - name: thanos.alerts
+    interval: 1m
+    rules:
+      - alert: ThanosSidecarUnavailable
+        expr: up{job="thanos-sidecar"} == 0 or absent(up{job="thanos-sidecar"})
+        for: 5m
+        labels: {severity: critical, component: thanos}
+        annotations:
+          summary: Thanos sidecar metrics unavailable
+      - alert: ThanosBlockUploadFailures
+        expr: |
+          increase(thanos_shipper_dir_sync_failures_total{job="thanos-sidecar"}[10m]) > 0
+          or increase(thanos_shipper_upload_failures_total{job="thanos-sidecar"}[10m]) > 0
+        for: 5m
+        labels: {severity: warning, component: thanos}
+        annotations:
+          summary: Thanos cannot synchronize or upload Prometheus blocks
+      - alert: ThanosBlockUploadsStale
+        # Two-hour blocks; allow an extra two hours for startup and retries.
+        expr: |
+          (sum(increase(thanos_shipper_uploads_total{job="thanos-sidecar"}[4h])) == 0
+            and on() (time() - process_start_time_seconds{job="prometheus"} > 14400))
+          or absent_over_time(thanos_shipper_uploads_total{job="thanos-sidecar"}[4h])
+        for: 10m
+        labels: {severity: critical, component: thanos}
+        annotations:
+          summary: No successful Thanos block upload in four hours

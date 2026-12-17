@@ -1,0 +1,319 @@
+groups:
+  - name: storage.alerts
+    interval: 1m
+    rules:
+      - alert: NodeStorageHigh
+        expr: ((storage:node_used_ratio > bool 0.70) unless (storage:node_used_ratio > 0.80)) > 0
+        for: 30m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Node {{ $labels.node }} /var filesystem above 70% full
+      - alert: NodeStorageCritical
+        expr: (storage:node_used_ratio > bool 0.80) > 0
+        for: 15m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: Node {{ $labels.node }} /var filesystem above 80% full
+      - alert: LonghornSchedulingCapacityHigh
+        expr: ((storage:lh_scheduled_ratio > bool 0.75) unless (storage:lh_scheduled_ratio > 0.85)) > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Longhorn scheduled storage above 75% of the overprovisioned budget on {{ $labels.node }}
+      - alert: LonghornSchedulingCapacityCritical
+        expr: (storage:lh_scheduled_ratio > bool 0.85) > 0
+        for: 15m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: Longhorn scheduled storage above 85% of the overprovisioned budget on {{ $labels.node }}
+      - alert: LonghornInsufficientFailoverCapacity
+        expr: ((storage:lh_n1_schedule_bytes < bool 0) + (storage:lh_n1_physical_bytes < bool 0 or 0 * storage:lh_n1_schedule_bytes)) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: A surviving node cannot absorb a node failure (negative scheduling or physical rebuild headroom on {{ $labels.node }})
+      - alert: LonghornReplicaColocation
+        expr: (count by(volume,node) (storage:lh_running_replicas) > bool 1) > 0
+        for: 5m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: Volume {{ $labels.volume }} has multiple replicas on {{ $labels.node }}
+      - alert: LonghornVolumeDegraded
+        expr: (longhorn_volume_robustness{state="degraded"} == bool 1) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Longhorn volume {{ $labels.volume }} is degraded
+      - alert: LonghornVolumeFaulted
+        expr: (longhorn_volume_robustness{state="faulted"} == bool 1) > 0
+        for: 0s
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: Longhorn volume {{ $labels.volume }} is faulted
+      - alert: LonghornReplicaOrphan
+        expr: (time() - homelab_longhorn_orphan_created_timestamp_seconds > bool 86400) > 0
+        for: 0s
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Replica orphan {{ $labels.orphan }} on {{ $labels.node }} is over 24h old. Review before the 14-day cleanup deadline.
+      - alert: LonghornBackupMissing
+        expr: ((time() - (longhorn_volume_last_backup_at > 0) > bool 93600) and on(volume) storage:lh_bound_bytes) > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Longhorn volume {{ $labels.volume }} has no successful backup in over 26h
+      - alert: LonghornFirstBackupMissing
+        expr: (((longhorn_volume_last_backup_at{pvc!="immich-ml-cache"} == bool 0) and on(volume) storage:lh_bound_bytes) and on() (max(longhorn_backup_target_status{condition="available"}) == 1)) > 0
+        for: 26h
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: No initial backup of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} after 26h with an available target
+      - alert: LonghornBackupTargetUnavailable
+        expr: (max by(backup_target) (longhorn_backup_target_status{condition="unavailable"})) > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Longhorn backup target {{ $labels.backup_target }} is unavailable
+      - alert: PersistentVolumeAlmostFull
+        expr: ((storage:pvc_used_ratio > bool 0.75) unless (storage:pvc_used_ratio > 0.90)) > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} above 75% full
+      - alert: PersistentVolumeFull
+        expr: (storage:pvc_used_ratio > bool 0.90) > 0
+        for: 15m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} above 90% full
+      - alert: PersistentVolumeReleased
+        expr: ((time() - homelab_pv_released_timestamp_seconds > bool 604800) and on(persistentvolume) kube_persistentvolume_info{storageclass!="truenas-nfs-media"}) > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: PV {{ $labels.persistentvolume }} has been Released for over 7 days; review retention before cleanup
+      - alert: CNPGInstanceColocation
+        expr: (count by(namespace,db_cluster,node) (storage:cnpg_instance) > bool 1) > 0
+        for: 5m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: CNPG cluster {{ $labels.db_cluster }} has multiple instances on {{ $labels.node }}
+      - alert: StoragePredictedExhaustion
+        expr: ((predict_linear(storage:node_free_bytes[12h],1209600) < bool 0) and (count_over_time(storage:node_free_bytes[12h]) >= 360)) > 0
+        for: 1h
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Node {{ $labels.node }} /var filesystem predicted to fill within 14 days
+      - alert: ZotMetricsUnavailable
+        expr: (((max(up{job="zot"}) and on() zot_gc_duration_seconds_count{job="zot"}) or vector(0)) == bool 0) > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Zot metrics unavailable for 5 minutes; check registry readiness and the Prometheus scrape
+      - alert: ZotServerErrors
+        expr: (sum(increase(zot_http_requests_total{job="zot",code=~"5.."}[10m])) >= bool 5) > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Zot has repeatedly returned HTTP 5xx responses; check registry and upstream logs
+      - alert: StorageMetricsMissing
+        expr: ((storage:node_capacity_bytes unless on(node) storage:lh_budget_bytes) or (storage:node_capacity_bytes unless on(node) homelab_runtime_image_fs_used_bytes) or absent(storage:node_capacity_bytes) or absent(storage:pvc_requested_bytes) or absent(storage:cnpg_instance) or (up{job="storage-summary"} == bool 0) or (max by(node) (kube_node_info) unless on(node) storage:node_capacity_bytes) or (storage:lh_bound_bytes unless on(volume) storage:lh_actual_bytes)) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Storage monitoring inputs missing (node-exporter, Longhorn, storage-summary or CNPG metrics)
+      - alert: HygieneAuditUnavailable
+        expr: ((min(versitygw_audit_success) == bool 0) or on() absent(versitygw_audit_success)) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: A storage hygiene check failed or the audit exporter is unavailable
+      - alert: HygieneAuditStalled
+        expr: (time() - versitygw_audit_timestamp_seconds > bool 5400) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Storage hygiene results are over 90 minutes old
+      - alert: ResticOldLock
+        expr: ((time() - versitygw_restic_oldest_lock_timestamp_seconds > bool 7200) and (versitygw_restic_oldest_lock_timestamp_seconds > 0)) > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Review Restic lock older than two hours in {{ $labels.repository }}; verify ownership before unlocking
+      - alert: ResticBackupOverdue
+        expr: (time() - versitygw_restic_latest_snapshot_timestamp_seconds > bool 108000) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: No recent snapshot object for {{ $labels.repository }} in 30 hours
+      - alert: CNPGBackupOverdue
+        expr: (time() - versitygw_cnpg_latest_backup_timestamp_seconds > bool 108000) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: No complete base backup found for {{ $labels.db_cluster }} in 30 hours
+      - alert: CNPGIncompleteBackups
+        expr: (versitygw_cnpg_incomplete > bool 0) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Incomplete base backups older than 24 hours for {{ $labels.db_cluster }}
+      - alert: CNPGUnconfiguredDirectory
+        expr: (versitygw_cnpg_unconfigured == bool 1) > 0
+        for: 30m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Review backup directory for {{ $labels.db_cluster }} missing from the VersityGW client list
+      - alert: S3DeleteCandidates
+        expr: (versitygw_delete_candidates > bool 0) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Objects still present after logged DELETEs in {{ $labels.bucket }}; review storage-hygiene logs
+      - alert: VersityGWMissingAccount
+        expr: (versitygw_inventory_difference{kind="account",state="missing"} > bool 0) > 0
+        for: 15m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: 'VersityGW missing account: {{ $labels.name }}'
+      - alert: VersityGWUnmanagedAccount
+        expr: (versitygw_inventory_difference{kind="account",state="unmanaged"} > bool 0) > 0
+        for: 24h
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: 'VersityGW unmanaged account: {{ $labels.name }}'
+      - alert: VersityGWMissingBucket
+        expr: (versitygw_inventory_difference{kind="bucket",state="missing"} > bool 0) > 0
+        for: 15m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: 'VersityGW missing bucket: {{ $labels.name }}'
+      - alert: VersityGWUnmanagedBucket
+        expr: (versitygw_inventory_difference{kind="bucket",state="unmanaged"} > bool 0) > 0
+        for: 24h
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: 'VersityGW unmanaged bucket: {{ $labels.name }}'
+      - alert: VersityGWInventoryUnavailable
+        expr: ((time() - versitygw_inventory_timestamp_seconds > bool 7200) or on() absent(versitygw_inventory_timestamp_seconds) or (versitygw_multipart_success == bool 0)) > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: VersityGW inventory missing, over two hours old or multipart scan failed for {{ $labels.bucket }}
+      - alert: VersityGWOldMultipart
+        expr: (versitygw_stale_multipart_uploads > bool 0) > 0
+        for: 1h
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: Multipart uploads older than seven days in {{ $labels.bucket }}
+      - alert: OpenEBSOrphanDirectory
+        expr: ((openebs_local_directory unless on(local_path) kube_persistentvolume_info{local_path!=""}) and on() (count(kube_persistentvolume_info{local_path!=""}) > 0)) > 0
+        for: 24h
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: 'Review {{ $labels.local_path }} on {{ $labels.node }}: no matching local PV'
+      - alert: OpenEBSInventoryUnavailable
+        expr: ((kube_node_info unless on(node) (up{job="openebs-inventory"} == 1)) or on() absent(kube_persistentvolume_info{local_path!=""})) > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: OpenEBS inventory or PV metadata unavailable
+
+      # The original Grafana rules evaluated the expression as an instant query
+      # and fired on > 0; wrapping the expression preserves that threshold here.
+      - alert: VersityGWStorageHigh
+        expr: (max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"} / kubelet_volume_stats_capacity_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}) > 0.75) unless (max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"} / kubelet_volume_stats_capacity_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}) > 0.90)
+        for: 30m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: VersityGW filesystem usage exceeds 75%
+      - alert: VersityGWStorageCritical
+        expr: max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"} / kubelet_volume_stats_capacity_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}) > 0.90
+        for: 10m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: VersityGW filesystem usage exceeds 90%
+      - alert: VersityGWStorageFillingUp
+        expr: (max(predict_linear(kubelet_volume_stats_available_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}[6h], 86400)) < 0) and (max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"} / kubelet_volume_stats_capacity_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}) > 0.50)
+        for: 30m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: VersityGW filesystem projected to fill within 24 hours

@@ -1,0 +1,18 @@
+{{- range $name := list "storage" "thanos" }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-{{ $name }}-alerts
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    monitoring.schober.dev/instance: homelab
+spec:
+  groups:
+  {{- range ($.Files.Get (printf "rules/%s.yaml" $name) | fromYaml).groups }}
+    {{- range .rules }}
+      {{- $_ := set .labels "migration" "shadow" }}
+    {{- end }}
+    - {{ toYaml . | nindent 6 | trim }}
+  {{- end }}
+{{- end }}
