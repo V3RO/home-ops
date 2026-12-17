@@ -144,6 +144,8 @@
   expr: 'versitygw_delete_candidates > bool 0'
   summary: 'Objects still present after logged DELETEs in {{ $labels.bucket }}; review storage-hygiene logs'
 - name: VersityGWStorageGrowth
+  # Direct Prometheus can retain less than 24h; use Thanos for the baseline.
+  datasourceUid: PBFA97CFB590B2093
   severity: warning
   duration: 1h
   expr: 'max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"}) - max(kubelet_volume_stats_used_bytes{namespace="versitygw",persistentvolumeclaim="versitygw-data"} offset 24h) > bool 10737418240'

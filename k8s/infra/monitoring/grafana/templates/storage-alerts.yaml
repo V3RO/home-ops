@@ -15,6 +15,7 @@ data:
         interval: 1m
         rules:
 {{- range (.Files.Get "storage-alerts.yaml" | fromYamlArray) }}
+{{- $source := .datasourceUid | default "P1C687447FDA42966" }}
           - uid: storage-{{ .slug | default (lower .name) }}
             title: {{ .name }}
             condition: B
@@ -28,7 +29,7 @@ data:
               summary: {{ .summary | quote }}
             data:
               - refId: A
-                datasourceUid: P1C687447FDA42966
+                datasourceUid: {{ $source }}
                 relativeTimeRange:
                   from: 600
                   to: 0
@@ -36,7 +37,7 @@ data:
                   refId: A
                   datasource:
                     type: prometheus
-                    uid: P1C687447FDA42966
+                    uid: {{ $source }}
                   expr: {{ .expr | quote }}
                   instant: true
                   range: false
