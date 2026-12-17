@@ -1,0 +1,68 @@
+groups:
+  - name: gitops.rules
+    interval: 1m
+    rules:
+      - alert: FluxReconciliationFailed
+        expr: |
+          max by(kind,exported_namespace,name) (flux_resource_info{service="flux-operator",ready!="True",suspended!="True"}) > 0
+        for: 15m
+        labels: {severity: warning, component: gitops, service: flux}
+        annotations:
+          summary: 'Flux {{ $labels.kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} is not ready'
+          description: 'Inspect the resource conditions, recent events and controller logs.'
+      - alert: FluxInventoryMissing
+        expr: |
+          absent(flux_resource_info{service="flux-operator",kind="Kustomization"}) or absent(flux_resource_info{service="flux-operator",kind="HelmRelease"})
+        for: 10m
+        labels: {severity: warning, component: gitops, service: flux}
+        annotations:
+          summary: 'Flux {{ $labels.kind }} inventory missing'
+          description: 'Inspect the resource conditions, recent events and controller logs.'
+      - alert: FluxControllerUnavailable
+        expr: |
+          max by(deployment) (kube_deployment_spec_replicas{namespace="flux-system"} > 0) unless on(deployment) label_replace(up{namespace="flux-system",job="prometheus.scrape.pods"} == 1, "deployment", "$1", "service", "(.+)")
+        for: 5m
+        labels: {severity: warning, component: gitops, service: flux}
+        annotations:
+          summary: 'Flux {{ $labels.deployment }} metrics unavailable'
+          description: 'Inspect the resource conditions, recent events and controller logs.'
+      - alert: ArgoCDControllerUnavailable
+        expr: |
+          (sum(up{job="argocd",controller="argocd-application-controller"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: warning, component: gitops, service: argocd}
+        annotations:
+          summary: 'Argo CD application controller metrics unavailable'
+          description: 'Inspect the resource conditions, recent events and controller logs.'
+      - alert: ArgoCDInventoryMissing
+        expr: |
+          absent(argocd_app_info{job="argocd"}) and on() (sum(up{job="argocd",controller="argocd-application-controller"}) > 0)
+        for: 10m
+        labels: {severity: warning, component: gitops, service: argocd}
+        annotations:
+          summary: 'Argo CD application inventory missing'
+          description: 'Inspect the resource conditions, recent events and controller logs.'
+      - alert: ArgoCDApplicationUnhealthy
+        expr: |
+          max by(name,dest_namespace) (argocd_app_info{job="argocd",health_status=~"Degraded|Missing|Unknown"}) == 1
+        for: 10m
+        labels: {severity: warning, component: gitops, service: argocd}
+        annotations:
+          summary: 'Argo CD application {{ $labels.name }} is unhealthy in {{ $labels.dest_namespace }}'
+          description: 'Inspect the resource conditions, recent events and controller logs.'
+      - alert: ArgoCDOutOfSync
+        expr: |
+          max by(name,dest_namespace) (argocd_app_info{job="argocd",sync_status=~"OutOfSync|Unknown"}) == 1
+        for: 20m
+        labels: {severity: warning, component: gitops, service: argocd}
+        annotations:
+          summary: 'Argo CD application {{ $labels.name }} remains unsynced'
+          description: 'Inspect the resource conditions, recent events and controller logs.'
+      - alert: ArgoCDSyncFailed
+        expr: |
+          sum by(name,dest_namespace) (increase(argocd_app_sync_total{job="argocd",phase=~"Failed|Error",dry_run="false"}[15m])) > 0
+        for: 0s
+        labels: {severity: warning, component: gitops, service: argocd}
+        annotations:
+          summary: 'Argo CD sync failure for {{ $labels.name }}'
+          description: 'Inspect the resource conditions, recent events and controller logs.'

@@ -1,0 +1,63 @@
+rule_files:
+  - ../rules/gitops.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Suspended resource is filtered out; only the unsuspended not-ready one fires.
+  - interval: 1m
+    input_series:
+      - series: 'flux_resource_info{service="flux-operator",kind="Kustomization",exported_namespace="flux-system",name="suspended-app",ready="False",suspended="True"}'
+        values: '1x20'
+      - series: 'flux_resource_info{service="flux-operator",kind="Kustomization",exported_namespace="monitoring",name="broken-app",ready="False",suspended="False"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: FluxReconciliationFailed
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: FluxReconciliationFailed
+        exp_alerts:
+          - exp_labels:
+              alertname: FluxReconciliationFailed
+              severity: warning
+              component: gitops
+              service: flux
+              kind: Kustomization
+              exported_namespace: monitoring
+              name: broken-app
+            exp_annotations:
+              summary: 'Flux Kustomization monitoring/broken-app is not ready'
+              description: 'Inspect the resource conditions, recent events and controller logs.'
+
+  # OutOfSync reverts to Synced within 10m (stale marker): pending never matures.
+  - interval: 1m
+    input_series:
+      - series: 'argocd_app_info{job="argocd",name="flaky-app",dest_namespace="default",sync_status="OutOfSync"}'
+        values: '1x9 stale'
+      - series: 'argocd_app_info{job="argocd",name="flaky-app",dest_namespace="default",sync_status="Synced"}'
+        values: '0x9 1x16'
+    alert_rule_test:
+      - eval_time: 21m
+        alertname: ArgoCDOutOfSync
+        exp_alerts: []
+
+  # Sustained OutOfSync for 25 minutes: fires past the 20m for.
+  - interval: 1m
+    input_series:
+      - series: 'argocd_app_info{job="argocd",name="stuck-app",dest_namespace="media",sync_status="OutOfSync"}'
+        values: '1x25'
+    alert_rule_test:
+      - eval_time: 21m
+        alertname: ArgoCDOutOfSync
+        exp_alerts:
+          - exp_labels:
+              alertname: ArgoCDOutOfSync
+              severity: warning
+              component: gitops
+              service: argocd
+              name: stuck-app
+              dest_namespace: media
+            exp_annotations:
+              summary: 'Argo CD application stuck-app remains unsynced'
+              description: 'Inspect the resource conditions, recent events and controller logs.'

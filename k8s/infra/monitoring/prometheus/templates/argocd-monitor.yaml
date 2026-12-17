@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: argocd
+  namespace: {{ .Release.Namespace }}
+  labels:
+    monitoring.schober.dev/instance: homelab
+spec:
+  namespaceSelector:
+    matchNames: [argocd]
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [argocd-application-controller, argocd-applicationset-controller, argocd-server, argocd-repo-server, argocd-notifications-controller, argocd-dex-server]
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 1m
+      relabelings:
+        - targetLabel: job
+          replacement: argocd
+        - sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+          targetLabel: controller
