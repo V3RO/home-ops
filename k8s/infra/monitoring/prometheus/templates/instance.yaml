@@ -16,6 +16,7 @@ spec:
   disableCompaction: true
   externalLabels:
     cluster: homelab
+  # Thanos deduplicates prometheus_replica; preserve the historical cluster label.
   prometheusExternalLabelName: ""
   replicaExternalLabelName: prometheus_replica
   serviceDiscoveryRole: EndpointSlice
@@ -51,10 +52,7 @@ spec:
       memory: 5Gi
   containers:
     - name: storage-summary
-{{- $summary := deepCopy (index .Values.prometheus.server.sidecarContainers "storage-summary") }}
-{{- $script := first $summary.args | replace "import ssl" "import signal\nimport ssl" | replace "HTTPServer(('127.0.0.1', 9836), Handler).serve_forever()" "signal.signal(signal.SIGTERM, lambda *_: exit(0))\nHTTPServer(('127.0.0.1', 9836), Handler).serve_forever()" }}
-{{- $_ := set $summary "args" (list $script) }}
-{{ $summary | toYaml | indent 6 }}
+{{ .Values.storageSummary | toYaml | indent 6 }}
   thanos:
     image: quay.io/thanos/thanos:v0.42.5
     version: v0.42.5
@@ -72,15 +70,12 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: prometheus-shadow
+  name: prometheus-server
   namespace: {{ .Release.Namespace }}
 spec:
   selector:
     operator.prometheus.io/name: homelab
   ports:
     - name: http
-      port: 9090
+      port: 80
       targetPort: 9090
-    - name: grpc
-      port: 10901
-      targetPort: 10901

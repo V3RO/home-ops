@@ -25,660 +25,454 @@ spec:
       remediateLastFailure: true
     crds: CreateReplace
   values:
-    prometheus:
-      # Disable high availability mode for homelab
-      server:
-        replicaCount: 1
-        statefulSet:
-          enabled: false
-        persistentVolume:
-          enabled: false
-        emptyDir:
-          sizeLimit: 15Gi
-        # Recreate ensures two Thanos sidecars never upload overlapping blocks
-        # with identical external labels, which would halt the Thanos
-        # compactor.
-        strategy:
-          type: Recreate
-        resources:
-          requests:
-            cpu: 250m
-            memory: 2Gi
-          limits:
-            memory: 5Gi
+    kube-state-metrics:
+      replicas: 1
+    prometheus-node-exporter:
+      rbac:
+        pspEnabled: false
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
 
-        # This is only the local window: the sidecar uploads each finished 2h
-        # block to S3, and Grafana's default datasource is Thanos Query (see
-        # k8s/infra/monitoring/grafana/helmrelease.yaml), so everything older
-        # than the last ~2h is served from the bucket anyway.
-        #
-        # retention.size is the setting that actually matters; it caps the
-        # TSDB below the emptyDir sizeLimit and leaves room for the WAL plus
-        # the head chunks that retention.size does not account for (~1-1.5GB
-        # here). retention.time stays as a belt-and-braces upper bound on age,
-        # but at this ingest rate (~12GB/day) the size limit is what will
-        # always fire first. That matters because retention compaction only
-        # runs *after* a successful TSDB start - a full WAL fails the start
-        # and once wedged Prometheus in an unrecoverable crash loop.
-        retention: 1d
-        retentionSize: 10GB
+    # Localhost-only exporter for storage signals not exposed by kubelet or KSM.
+    storageSummary:
+      image: python:3.13-alpine
+      command: [python, -B, -c]
+      args:
+        - |
+          import datetime
+          import json
+          import signal
+          import ssl
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+          from pathlib import Path
+          from urllib.request import Request, urlopen
 
-        # Thanos requires external labels (cluster is also what the dotdc
-        # dashboards select on). Applied to uploaded blocks and exposed to the
-        # Thanos Querier; they do not change local queries.
-        global:
-          external_labels:
-            cluster: homelab
+          sa = Path('/var/run/secrets/kubernetes.io/serviceaccount')
+          ctx = ssl.create_default_context(cafile=str(sa / 'ca.crt'))
+          lh = '/apis/longhorn.io/v1beta2/namespaces/longhorn-system/'
 
-        extraArgs:
-          # Fixed 2h blocks: the sidecar uploads only uncompacted blocks, and
-          # compaction is the Thanos Compactor's job.
-          storage.tsdb.min-block-duration: 2h
-          storage.tsdb.max-block-duration: 2h
+          def get(path):
+              token = (sa / 'token').read_text().strip()
+              req = Request('https://kubernetes.default.svc' + path, headers={'Authorization': 'Bearer ' + token})
+              with urlopen(req, context=ctx, timeout=5) as response:
+                  return json.load(response)
 
-        extraVolumes:
-          - name: thanos-objstore
-            secret:
-              secretName: thanos-objstore
+          def collect():
+              for setting, name in [('storage-over-provisioning-percentage', 'overprovision'), ('storage-minimal-available-percentage', 'min_available')]:
+                  percent = int(get(lh + 'settings/' + setting)['value'])
+                  yield f'homelab_longhorn_{name}_ratio {percent / 100}'
+              orphans = get(lh + 'orphans')['items']
+              for orphan in orphans:
+                  if orphan['spec']['orphanType'] != 'replica':
+                      continue
+                  node = orphan['spec']['nodeID']
+                  name = orphan['metadata']['name']
+                  created = datetime.datetime.fromisoformat(orphan['metadata']['creationTimestamp']).timestamp()
+                  yield f'homelab_longhorn_orphan_created_timestamp_seconds{{node="{node}",orphan="{name}"}} {created}'
+              for item in get('/api/v1/nodes')['items']:
+                  node = item['metadata']['name']
+                  count = sum(o['spec']['nodeID'] == node and o['spec']['orphanType'] == 'replica' for o in orphans)
+                  yield f'homelab_longhorn_orphans{{node="{node}"}} {count}'
+                  try:
+                      runtime = get(f'/api/v1/nodes/{node}/proxy/stats/summary')['node']['runtime']
+                      yield f'homelab_runtime_image_fs_used_bytes{{node="{node}"}} {runtime["imageFs"]["usedBytes"]}'
+                  except (OSError, KeyError, ValueError):
+                      continue  # A down node must not hide the remaining nodes' metrics.
+              for item in get('/api/v1/persistentvolumes')['items']:
+                  status = item['status']
+                  if status['phase'] == 'Released' and status.get('lastPhaseTransitionTime'):
+                      ts = datetime.datetime.fromisoformat(status['lastPhaseTransitionTime']).timestamp()
+                      name = item['metadata']['name']
+                      yield f'homelab_pv_released_timestamp_seconds{{persistentvolume="{name}"}} {ts}'
 
-        sidecarContainers:
-          thanos-sidecar:
-            image: quay.io/thanos/thanos:v0.42.5
-            args:
-              - sidecar
-              - --tsdb.path=/data
-              - --prometheus.url=http://localhost:9090
-              - --objstore.config-file=/etc/thanos/objstore.yml
-              - --grpc-address=0.0.0.0:10901
-              - --http-address=0.0.0.0:10902
-            ports:
-              - name: thanos-grpc
-                containerPort: 10901
-              - name: thanos-http
-                containerPort: 10902
-            volumeMounts:
-              - name: storage-volume
-                mountPath: /data
-              - name: thanos-objstore
-                mountPath: /etc/thanos
-                readOnly: true
-            readinessProbe:
-              httpGet:
-                path: /-/ready
-                port: thanos-http
-            livenessProbe:
-              httpGet:
-                path: /-/healthy
-                port: thanos-http
-            resources:
-              requests:
-                cpu: 25m
-                memory: 64Mi
-              limits:
-                memory: 256Mi
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop: [ALL]
-          # Metrics the existing scrapes cannot produce: kubelet Prometheus
-          # metrics lack runtime/imagefs bytes, KSM has no PV phase-transition
-          # timestamp, and Longhorn omits settings/orphans. Binds to localhost
-          # only; scraped via the storage-summary job.
-          storage-summary:
-            image: python:3.13-alpine
-            command: [python, -B, -c]
-            args:
-              - |
-                import datetime
-                import json
-                import ssl
-                from http.server import BaseHTTPRequestHandler, HTTPServer
-                from pathlib import Path
-                from urllib.request import Request, urlopen
+          class Handler(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  if self.path != '/metrics':
+                      return self.send_error(404)
+                  try:
+                      data = ('\n'.join(collect()) + '\n').encode()
+                  except (OSError, ValueError, KeyError) as exc:
+                      print(f'Storage metrics unavailable: {exc}', flush=True)
+                      return self.send_error(503)
+                  self.send_response(200)
+                  self.send_header('Content-Type', 'text/plain; version=0.0.4')
+                  self.end_headers()
+                  self.wfile.write(data)
 
-                sa = Path('/var/run/secrets/kubernetes.io/serviceaccount')
-                ctx = ssl.create_default_context(cafile=str(sa / 'ca.crt'))
-                lh = '/apis/longhorn.io/v1beta2/namespaces/longhorn-system/'
+              def log_message(self, *args):
+                  pass
 
-                def get(path):
-                    token = (sa / 'token').read_text().strip()
-                    req = Request('https://kubernetes.default.svc' + path, headers={'Authorization': 'Bearer ' + token})
-                    with urlopen(req, context=ctx, timeout=5) as response:
-                        return json.load(response)
+          signal.signal(signal.SIGTERM, lambda *_: exit(0))
+          HTTPServer(('127.0.0.1', 9836), Handler).serve_forever()
+      resources:
+        requests:
+          cpu: 5m
+          memory: 24Mi
+        limits:
+          cpu: 100m
+          memory: 96Mi
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
 
-                def collect():
-                    for setting, name in [('storage-over-provisioning-percentage', 'overprovision'), ('storage-minimal-available-percentage', 'min_available')]:
-                        percent = int(get(lh + 'settings/' + setting)['value'])
-                        yield f'homelab_longhorn_{name}_ratio {percent / 100}'
-                    orphans = get(lh + 'orphans')['items']
-                    for orphan in orphans:
-                        if orphan['spec']['orphanType'] != 'replica':
-                            continue
-                        node = orphan['spec']['nodeID']
-                        name = orphan['metadata']['name']
-                        created = datetime.datetime.fromisoformat(orphan['metadata']['creationTimestamp']).timestamp()
-                        yield f'homelab_longhorn_orphan_created_timestamp_seconds{{node="{node}",orphan="{name}"}} {created}'
-                    for item in get('/api/v1/nodes')['items']:
-                        node = item['metadata']['name']
-                        count = sum(o['spec']['nodeID'] == node and o['spec']['orphanType'] == 'replica' for o in orphans)
-                        yield f'homelab_longhorn_orphans{{node="{node}"}} {count}'
-                        try:
-                            runtime = get(f'/api/v1/nodes/{node}/proxy/stats/summary')['node']['runtime']
-                            yield f'homelab_runtime_image_fs_used_bytes{{node="{node}"}} {runtime["imageFs"]["usedBytes"]}'
-                        except (OSError, KeyError, ValueError):
-                            continue  # A down node must not hide the remaining nodes' metrics.
-                    for item in get('/api/v1/persistentvolumes')['items']:
-                        status = item['status']
-                        if status['phase'] == 'Released' and status.get('lastPhaseTransitionTime'):
-                            ts = datetime.datetime.fromisoformat(status['lastPhaseTransitionTime']).timestamp()
-                            name = item['metadata']['name']
-                            yield f'homelab_pv_released_timestamp_seconds{{persistentvolume="{name}"}} {ts}'
+    # Native monitors cover exporters, CNPG and the monitoring stack.
+    additionalScrapeConfigs:
+      - job_name: 'prometheus'
+        static_configs:
+          - targets:
+              - localhost:9090
+      - job_name: 'kubernetes-apiservers'
+        scheme: https
+        kubernetes_sd_configs:
+          - role: endpoints
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: default;kubernetes;https
+        # The apiserver exposes ~260k series, mostly histogram buckets that
+        # no dashboard uses (they only need _count/_sum). Dropping them
+        # cuts ingest by well over half.
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            action: drop
+            regex: 'apiserver_.+_bucket|etcd_request_duration_seconds_bucket|informer_processing_latency_seconds_bucket|kubernetes_feature_enabled'
 
-                class Handler(BaseHTTPRequestHandler):
-                    def do_GET(self):
-                        if self.path != '/metrics':
-                            return self.send_error(404)
-                        try:
-                            data = ('\n'.join(collect()) + '\n').encode()
-                        except (OSError, ValueError, KeyError) as exc:
-                            print(f'Storage metrics unavailable: {exc}', flush=True)
-                            return self.send_error(503)
-                        self.send_response(200)
-                        self.send_header('Content-Type', 'text/plain; version=0.0.4')
-                        self.end_headers()
-                        self.wfile.write(data)
+      # Kubelet's own metrics, proxied through the apiserver so we don't
+      # depend on the kubelet serving cert being valid for the node IP.
+      - job_name: 'kubernetes-nodes'
+        scheme: https
+        kubernetes_sd_configs:
+          - role: node
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        relabel_configs:
+          - action: labelmap
+            regex: __meta_kubernetes_node_label_(kubernetes_io_hostname|kubernetes_io_arch|kubernetes_io_os|topology_kubernetes_io_(region|zone))
+          - target_label: __address__
+            replacement: kubernetes.default.svc:443
+          - source_labels: [__meta_kubernetes_node_name]
+            regex: (.+)
+            target_label: __metrics_path__
+            replacement: /api/v1/nodes/$1/proxy/metrics
 
-                    def log_message(self, *args):
-                        pass
+      # Per-container CPU/memory/network/filesystem usage.
+      - job_name: 'kubernetes-nodes-cadvisor'
+        scheme: https
+        kubernetes_sd_configs:
+          - role: node
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        relabel_configs:
+          - action: labelmap
+            regex: __meta_kubernetes_node_label_(kubernetes_io_hostname|kubernetes_io_arch|kubernetes_io_os|topology_kubernetes_io_(region|zone))
+          - target_label: __address__
+            replacement: kubernetes.default.svc:443
+          - source_labels: [__meta_kubernetes_node_name]
+            regex: (.+)
+            target_label: __metrics_path__
+            replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
+      # --- Talos control-plane components ---
+      # These require the matching patches in talos/patches/controlplane.yaml
+      # (etcd listen-metrics-urls, scheduler/controllerManager bind-address);
+      # without them these targets are unreachable and will just show DOWN.
+      # Discovered via role: node + a port rewrite rather than static node
+      # IPs, so adding or renumbering a node needs no change here. The
+      # control-plane keep filter means future workers are skipped.
 
-                HTTPServer(('127.0.0.1', 9836), Handler).serve_forever()
-            resources:
-              requests:
-                cpu: 5m
-                memory: 24Mi
-              limits:
-                cpu: 100m
-                memory: 96Mi
-            securityContext:
-              runAsNonRoot: true
-              runAsUser: 65534
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop: [ALL]
+      # etcd health: raft leader changes, proposal failures, DB size, and
+      # (with `metrics: extensive`) WAL fsync latency - the single most
+      # useful signal for a homelab etcd on shared storage.
+      - job_name: 'etcd'
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
+            action: keep
+            regex: true
+          - source_labels: [__address__]
+            action: replace
+            regex: ([^:]+)(?::\d+)?
+            replacement: $1:2381
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
 
-        # Alloy scrapes prometheus.io/scrape-annotated pods and remote-writes
-        # them to /api/v1/write; without the receiver those writes get a 404
-        # and the data is dropped.
-        extraFlags:
-          - web.enable-lifecycle
-          - web.enable-remote-write-receiver
+      # Workqueue depth/latency and per-controller reconcile rates - shows
+      # up as slow PVC binding, slow node lifecycle reaction, etc.
+      - job_name: 'kube-controller-manager'
+        scheme: https
+        # The serving cert is issued for the component, not for the node IP
+        # we dial, so hostname verification cannot succeed here.
+        tls_config:
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
+            action: keep
+            regex: true
+          - source_labels: [__address__]
+            action: replace
+            regex: ([^:]+)(?::\d+)?
+            replacement: $1:10257
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
 
-      # Disable alertmanager HA
-      alertmanager:
-        enabled: false
-        replicaCount: 1
-        statefulSet:
-          enabled: false
-        persistentVolume:
-          enabled: false
+      # Scheduling attempt latency and unschedulable-pod counts - tells you
+      # whether a Pending pod is the scheduler's doing or a missing resource.
+      - job_name: 'kube-scheduler'
+        scheme: https
+        tls_config:
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
+            action: keep
+            regex: true
+          - source_labels: [__address__]
+            action: replace
+            regex: ([^:]+)(?::\d+)?
+            replacement: $1:10259
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
 
-      # Disable pushgateway
-      pushgateway:
-        enabled: false
+      # CoreDNS metrics (k8s-system-coredns dashboard), via the kube-dns
+      # service's metrics port.
+      - job_name: 'coredns'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names:
+                - kube-system
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: kube-dns;metrics
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
 
-      # Disable kube-state-metrics HA
-      kube-state-metrics:
-        enabled: true
-        replicas: 1
+      # --- Istio ---
+      - job_name: 'istiod'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names:
+                - istio-system
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: istiod;http-monitoring
 
-      # Pushgateway is a subchart, so disabling it needs the subchart's own key
-      # ("prometheus-pushgateway"), not "pushgateway" - the latter is silently
-      # ignored by Helm and left the pushgateway StatefulSet running unused.
-      prometheus-pushgateway:
-        enabled: false
+      - job_name: 'envoy-stats'
+        metrics_path: /stats/prometheus
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_container_port_name]
+            action: keep
+            regex: '.*-envoy-prom'
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:15020
+            target_label: __address__
+          - action: labelmap
+            regex: __meta_kubernetes_pod_label_(.+)
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: replace
+            target_label: pod_name
 
-      # node-exporter and kube-state-metrics ship as subcharts of this chart and
-      # are enabled by default, so they are already running. They are scraped by
-      # the explicit jobs below rather than by annotation discovery.
-      prometheus-node-exporter:
-        enabled: true
+      - job_name: 'ztunnel'
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - istio-system
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: ztunnel
+          - source_labels: [__address__]
+            action: replace
+            regex: ([^:]+)(?::\d+)?
+            replacement: $1:15020
+            target_label: __address__
+          - action: labelmap
+            regex: __meta_kubernetes_pod_label_(.+)
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: replace
+            target_label: pod_name
 
-      serverFiles:
-        prometheus.yml:
-          # NOTE: Helm REPLACES lists rather than merging them, so this is the
-          # complete job list - every job Prometheus should run has to be here.
-          # It is deliberately an allowlist rather than the chart defaults plus
-          # extras: the chart's annotation-discovery jobs (kubernetes-pods,
-          # kubernetes-service-endpoints) are omitted because Alloy already
-          # scrapes prometheus.io/scrape-annotated pods and remote-writes them
-          # here, and running both would collect every annotated pod twice.
-          # Anything that needs scraping but is NOT an annotated pod therefore
-          # needs an explicit job below.
-          scrape_configs:
-            - job_name: 'prometheus'
-              static_configs:
-                - targets:
-                    - localhost:9090
+      - job_name: longhorn
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: [longhorn-system]}
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_phase]
+            action: keep
+            regex: 'longhorn-manager;manager;Running'
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: manager_node
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            action: keep
+            regex: 'longhorn_(node_storage_.*|disk_health_attribute_raw|replica_(info|state)|volume_(actual_size_bytes|capacity_bytes|last_backup_at|robustness)|backup_target_status)'
 
-            # The monitoring stack itself: Alloy (remote-write health), Loki,
-            # Tempo, Grafana and the Thanos sidecar/querier/store/bucketweb.
-            # These pods carry no prometheus.io annotations, so the Alloy
-            # annotation discovery does not see them.
-            - job_name: monitoring
-              scrape_interval: 30s
-              kubernetes_sd_configs:
-                - role: pod
-                  namespaces:
-                    names: [monitoring]
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_pod_phase]
-                  action: keep
-                  regex: Running
-                - source_labels: [__meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_name]
-                  action: keep
-                  regex: '(alloy|loki);http-metrics|grafana;grafana|tempo;prom-metrics|thanos-sidecar;thanos-http|(query|storegateway|bucketweb|compactor);http'
-                - source_labels: [__meta_kubernetes_pod_container_name]
-                  target_label: job
-                - source_labels: [job]
-                  regex: '(query|storegateway|bucketweb|compactor)'
-                  replacement: 'thanos-$1'
-                  target_label: job
-                - source_labels: [__meta_kubernetes_namespace]
-                  target_label: namespace
-                - source_labels: [__meta_kubernetes_pod_name]
-                  target_label: pod
-                - source_labels: [__meta_kubernetes_pod_node_name]
-                  target_label: node
+      - job_name: openebs-inventory
+        scrape_interval: 1m
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [openebs]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name]
+            regex: 'openebs-inventory;inventory'
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
 
-            - job_name: 'kubernetes-apiservers'
-              scheme: https
-              kubernetes_sd_configs:
-                - role: endpoints
-              tls_config:
-                ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-              bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
-                  action: keep
-                  regex: default;kubernetes;https
-              # The apiserver exposes ~260k series, mostly histogram buckets that
-              # no dashboard uses (they only need _count/_sum). Dropping them
-              # cuts ingest by well over half.
-              metric_relabel_configs:
-                - source_labels: [__name__]
-                  action: drop
-                  regex: 'apiserver_.+_bucket|etcd_request_duration_seconds_bucket|informer_processing_latency_seconds_bucket|kubernetes_feature_enabled'
+      - job_name: storage-hygiene
+        scrape_interval: 1m
+        static_configs:
+          - targets: ['storage-hygiene.versitygw.svc.cluster.local:9837']
 
-            # Kubelet's own metrics, proxied through the apiserver so we don't
-            # depend on the kubelet serving cert being valid for the node IP.
-            - job_name: 'kubernetes-nodes'
-              scheme: https
-              kubernetes_sd_configs:
-                - role: node
-              tls_config:
-                ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-              bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
-              relabel_configs:
-                - action: labelmap
-                  regex: __meta_kubernetes_node_label_(kubernetes_io_hostname|kubernetes_io_arch|kubernetes_io_os|topology_kubernetes_io_(region|zone))
-                - target_label: __address__
-                  replacement: kubernetes.default.svc:443
-                - source_labels: [__meta_kubernetes_node_name]
-                  regex: (.+)
-                  target_label: __metrics_path__
-                  replacement: /api/v1/nodes/$1/proxy/metrics
+      - job_name: zot
+        scrape_interval: 30s
+        static_configs:
+          - targets: ['zot.zot.svc.cluster.local:5000']
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            action: keep
+            regex: 'zot_(http_requests_total|http_method_latency_seconds_bucket|repo_downloads_total|gc_duration_seconds_count)'
 
-            # Per-container CPU/memory/network/filesystem usage.
-            - job_name: 'kubernetes-nodes-cadvisor'
-              scheme: https
-              kubernetes_sd_configs:
-                - role: node
-              tls_config:
-                ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-              bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
-              relabel_configs:
-                - action: labelmap
-                  regex: __meta_kubernetes_node_label_(kubernetes_io_hostname|kubernetes_io_arch|kubernetes_io_os|topology_kubernetes_io_(region|zone))
-                - target_label: __address__
-                  replacement: kubernetes.default.svc:443
-                - source_labels: [__meta_kubernetes_node_name]
-                  regex: (.+)
-                  target_label: __metrics_path__
-                  replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
+      - job_name: storage-summary
+        scrape_interval: 2m
+        scrape_timeout: 45s
+        static_configs:
+          - targets: ['127.0.0.1:9836']
 
-            # Host-level metrics (CPU, load, memory, disk I/O, filesystem, NIC,
-            # hwmon temperatures) from the node-exporter DaemonSet. Talos has no
-            # node-exporter system extension, so the in-cluster DaemonSet is the
-            # only way to get these.
-            - job_name: 'node-exporter'
-              kubernetes_sd_configs:
-                - role: endpoints
-                  namespaces:
-                    names:
-                      - monitoring
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_service_label_app_kubernetes_io_name]
-                  action: keep
-                  regex: prometheus-node-exporter
-                # node-exporter is host-networked; carry the node name so its
-                # series join against the kubelet/cadvisor jobs.
-                - source_labels: [__meta_kubernetes_endpoint_node_name]
-                  target_label: node
-                - source_labels: [__meta_kubernetes_pod_name]
-                  target_label: pod
-                - source_labels: [__meta_kubernetes_namespace]
-                  target_label: namespace
+      # Preserve the previous Alloy job label for annotation-based targets.
+      - job_name: prometheus.scrape.pods
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape, __meta_kubernetes_pod_phase]
+            action: keep
+            regex: 'true;Running'
+          - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_label_app]
+            action: drop
+            regex: 'istio-system;(istiod|ztunnel)'
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            regex: '(.+)'
+            target_label: __metrics_path__
+          - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            regex: '([^:]+);(\d+)'
+            replacement: '$1:$2'
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+            target_label: service
+          - source_labels: [service, __meta_kubernetes_pod_label_app]
+            regex: ';(.+)'
+            target_label: service
+      - job_name: thanos-compactor
+        scrape_interval: 30s
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [monitoring]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_phase]
+            action: keep
+            regex: 'compactor;http;Running'
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
 
-            # Cluster object state: pod phases, deployment/statefulset replica
-            # counts, PVC status, cronjob history, node conditions.
-            - job_name: 'kube-state-metrics'
-              # Keep KSM's own namespace/pod labels (the monitored object)
-              # instead of renaming them to exported_*. The CNPG dashboard
-              # (and the standard k8s dashboards) filter on namespace/pod.
-              honor_labels: true
-              kubernetes_sd_configs:
-                - role: endpoints
-                  namespaces:
-                    names:
-                      - monitoring
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_service_label_app_kubernetes_io_name]
-                  action: keep
-                  regex: kube-state-metrics
-                - source_labels: [__meta_kubernetes_pod_name]
-                  target_label: pod
-                - source_labels: [__meta_kubernetes_namespace]
-                  target_label: namespace
+    # Recording rule expected by the CNPG dashboard's CPU panels. The
+    # cAdvisor metrics come from the kubernetes-nodes-cadvisor job.
+    recordingRules:
+      groups:
+        - name: cnpg
+          rules:
+            - record: node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate
+              expr: sum by (namespace, pod, container) (irate(container_cpu_usage_seconds_total{job="kubernetes-nodes-cadvisor", image!="", container!=""}[5m]))
 
-            # CloudNativePG instance metrics. The exporter listens on the
-            # postgres container's "metrics" port (9187). CNPG exposes the
-            # cluster label; pod/namespace are added here because the CNPG
-            # dashboard filters on them.
-            - job_name: 'cnpg'
-              kubernetes_sd_configs:
-                - role: pod
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster]
-                  action: keep
-                  regex: .+
-                - source_labels: [__meta_kubernetes_pod_container_port_name]
-                  action: keep
-                  regex: metrics
-                - source_labels: [__meta_kubernetes_pod_name]
-                  target_label: pod
-                - source_labels: [__meta_kubernetes_namespace]
-                  target_label: namespace
-
-            # CNPG operator metrics (controller-runtime) on port 8080. Needed
-            # for the dashboard's operator/alerts row and operatorNamespace
-            # variable; the operator pod has no prometheus.io annotations.
-            - job_name: 'cnpg-operator'
-              kubernetes_sd_configs:
-                - role: pod
-                  namespaces:
-                    names:
-                      - cnpg
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
-                  action: keep
-                  regex: cloudnative-pg
-                - source_labels: [__meta_kubernetes_pod_container_port_name]
-                  action: keep
-                  regex: metrics
-                - source_labels: [__meta_kubernetes_pod_name]
-                  target_label: pod
-                - source_labels: [__meta_kubernetes_namespace]
-                  target_label: namespace
-
-            # --- Talos control-plane components ---
-            # These require the matching patches in talos/patches/controlplane.yaml
-            # (etcd listen-metrics-urls, scheduler/controllerManager bind-address);
-            # without them these targets are unreachable and will just show DOWN.
-            # Discovered via role: node + a port rewrite rather than static node
-            # IPs, so adding or renumbering a node needs no change here. The
-            # control-plane keep filter means future workers are skipped.
-
-            # etcd health: raft leader changes, proposal failures, DB size, and
-            # (with `metrics: extensive`) WAL fsync latency - the single most
-            # useful signal for a homelab etcd on shared storage.
-            - job_name: 'etcd'
-              kubernetes_sd_configs:
-                - role: node
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
-                  action: keep
-                  regex: true
-                - source_labels: [__address__]
-                  action: replace
-                  regex: ([^:]+)(?::\d+)?
-                  replacement: $1:2381
-                  target_label: __address__
-                - source_labels: [__meta_kubernetes_node_name]
-                  target_label: node
-
-            # Workqueue depth/latency and per-controller reconcile rates - shows
-            # up as slow PVC binding, slow node lifecycle reaction, etc.
-            - job_name: 'kube-controller-manager'
-              scheme: https
-              # The serving cert is issued for the component, not for the node IP
-              # we dial, so hostname verification cannot succeed here.
-              tls_config:
-                insecure_skip_verify: true
-              bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
-              kubernetes_sd_configs:
-                - role: node
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
-                  action: keep
-                  regex: true
-                - source_labels: [__address__]
-                  action: replace
-                  regex: ([^:]+)(?::\d+)?
-                  replacement: $1:10257
-                  target_label: __address__
-                - source_labels: [__meta_kubernetes_node_name]
-                  target_label: node
-
-            # Scheduling attempt latency and unschedulable-pod counts - tells you
-            # whether a Pending pod is the scheduler's doing or a missing resource.
-            - job_name: 'kube-scheduler'
-              scheme: https
-              tls_config:
-                insecure_skip_verify: true
-              bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
-              kubernetes_sd_configs:
-                - role: node
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
-                  action: keep
-                  regex: true
-                - source_labels: [__address__]
-                  action: replace
-                  regex: ([^:]+)(?::\d+)?
-                  replacement: $1:10259
-                  target_label: __address__
-                - source_labels: [__meta_kubernetes_node_name]
-                  target_label: node
-
-            # CoreDNS metrics (k8s-system-coredns dashboard), via the kube-dns
-            # service's metrics port.
-            - job_name: 'coredns'
-              kubernetes_sd_configs:
-                - role: endpoints
-                  namespaces:
-                    names:
-                      - kube-system
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
-                  action: keep
-                  regex: kube-dns;metrics
-                - source_labels: [__meta_kubernetes_pod_name]
-                  target_label: pod
-                - source_labels: [__meta_kubernetes_namespace]
-                  target_label: namespace
-
-            # --- Istio ---
-            - job_name: 'istiod'
-              kubernetes_sd_configs:
-                - role: endpoints
-                  namespaces:
-                    names:
-                      - istio-system
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
-                  action: keep
-                  regex: istiod;http-monitoring
-
-            - job_name: 'envoy-stats'
-              metrics_path: /stats/prometheus
-              kubernetes_sd_configs:
-                - role: pod
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_pod_container_port_name]
-                  action: keep
-                  regex: '.*-envoy-prom'
-                - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
-                  action: replace
-                  regex: ([^:]+)(?::\d+)?;(\d+)
-                  replacement: $1:15020
-                  target_label: __address__
-                - action: labelmap
-                  regex: __meta_kubernetes_pod_label_(.+)
-                - source_labels: [__meta_kubernetes_namespace]
-                  action: replace
-                  target_label: namespace
-                - source_labels: [__meta_kubernetes_pod_name]
-                  action: replace
-                  target_label: pod_name
-
-            - job_name: 'ztunnel'
-              kubernetes_sd_configs:
-                - role: pod
-                  namespaces:
-                    names:
-                      - istio-system
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_pod_label_app]
-                  action: keep
-                  regex: ztunnel
-                - source_labels: [__address__]
-                  action: replace
-                  regex: ([^:]+)(?::\d+)?
-                  replacement: $1:15020
-                  target_label: __address__
-                - action: labelmap
-                  regex: __meta_kubernetes_pod_label_(.+)
-                - source_labels: [__meta_kubernetes_namespace]
-                  action: replace
-                  target_label: namespace
-                - source_labels: [__meta_kubernetes_pod_name]
-                  action: replace
-                  target_label: pod_name
-
-            - job_name: longhorn
-              kubernetes_sd_configs:
-                - role: pod
-                  namespaces: {names: [longhorn-system]}
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_phase]
-                  action: keep
-                  regex: 'longhorn-manager;manager;Running'
-                - source_labels: [__meta_kubernetes_pod_node_name]
-                  target_label: manager_node
-              metric_relabel_configs:
-                - source_labels: [__name__]
-                  action: keep
-                  regex: 'longhorn_(node_storage_.*|disk_health_attribute_raw|replica_(info|state)|volume_(actual_size_bytes|capacity_bytes|last_backup_at|robustness)|backup_target_status)'
-
-            - job_name: openebs-inventory
-              scrape_interval: 1m
-              kubernetes_sd_configs:
-                - role: pod
-                  namespaces:
-                    names: [openebs]
-              relabel_configs:
-                - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name]
-                  regex: 'openebs-inventory;inventory'
-                  action: keep
-                - source_labels: [__meta_kubernetes_pod_node_name]
-                  target_label: node
-
-            - job_name: storage-hygiene
-              scrape_interval: 1m
-              static_configs:
-                - targets: ['storage-hygiene.versitygw.svc.cluster.local:9837']
-
-            - job_name: zot
-              scrape_interval: 30s
-              static_configs:
-                - targets: ['zot.zot.svc.cluster.local:5000']
-              metric_relabel_configs:
-                - source_labels: [__name__]
-                  action: keep
-                  regex: 'zot_(http_requests_total|http_method_latency_seconds_bucket|repo_downloads_total|gc_duration_seconds_count)'
-
-            - job_name: storage-summary
-              scrape_interval: 2m
-              scrape_timeout: 45s
-              static_configs:
-                - targets: ['127.0.0.1:9836']
-
-        # Recording rule expected by the CNPG dashboard's CPU panels. The
-        # cAdvisor metrics come from the kubernetes-nodes-cadvisor job.
-        recording_rules.yml:
-          groups:
-            - name: cnpg
-              rules:
-                - record: node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate
-                  expr: sum by (namespace, pod, container) (irate(container_cpu_usage_seconds_total{job="kubernetes-nodes-cadvisor", image!="", container!=""}[5m]))
-
-            - name: storage
-              # 1m matches the node-exporter scrape cadence so derivative and
-              # predict_linear panels (growth, time-to-full) sample correctly.
-              interval: 1m
-              rules:
-                - record: storage:node_capacity_bytes
-                  expr: 'max by(node) (node_filesystem_size_bytes{job="node-exporter",mountpoint="/var"})'
-                - record: storage:node_free_bytes
-                  expr: 'max by(node) (node_filesystem_avail_bytes{job="node-exporter",mountpoint="/var"})'
-                - record: storage:node_used_ratio
-                  expr: '1 - storage:node_free_bytes / storage:node_capacity_bytes'
-                - record: storage:lh_budget_bytes
-                  expr: '(max by(node) (longhorn_node_storage_capacity_bytes) - max by(node) (longhorn_node_storage_reservation_bytes)) * scalar(homelab_longhorn_overprovision_ratio)'
-                - record: storage:lh_scheduled_bytes
-                  expr: 'max by(node) (longhorn_node_storage_scheduled_bytes)'
-                - record: storage:lh_scheduled_ratio
-                  expr: 'storage:lh_scheduled_bytes / storage:lh_budget_bytes'
-                - record: storage:lh_bound_bytes
-                  expr: 'label_replace(max by(persistentvolume) (kube_persistentvolume_capacity_bytes) and on(persistentvolume) (kube_persistentvolume_status_phase{phase="Bound"} == 1) and on(persistentvolume) kube_persistentvolume_info{storageclass="longhorn"}, "volume", "$1", "persistentvolume", "(.+)")'
-                - record: storage:lh_actual_bytes
-                  expr: 'max by(volume) (longhorn_volume_actual_size_bytes) and on(volume) storage:lh_bound_bytes'
-                - record: storage:lh_running_replicas
-                  expr: 'max by(node,volume,replica) (longhorn_replica_state{state="running"} == 1) and on(volume) storage:lh_bound_bytes'
-                - record: storage:lh_local_bytes
-                  expr: 'sum by(node) (storage:lh_running_replicas * on(volume) group_left storage:lh_actual_bytes)'
-                - record: storage:lh_retained_bytes
-                  expr: 'sum by(node) (max by(node,volume,replica) (longhorn_replica_info) * on(volume) group_left label_replace(max by(persistentvolume) (kube_persistentvolume_capacity_bytes) and on(persistentvolume) (kube_persistentvolume_status_phase{phase="Released"} == 1), "volume", "$1", "persistentvolume", "(.+)"))'
-                # With two replicas and three hosts each survivor must fit all
-                # bound volumes, plus the retained replicas already on that host.
-                - record: storage:lh_n1_schedule_bytes
-                  expr: 'storage:lh_budget_bytes - (storage:lh_retained_bytes or 0 * storage:lh_budget_bytes) - scalar(sum(storage:lh_bound_bytes))'
-                # Only credit one local copy per volume against rebuild cost.
-                - record: storage:lh_distinct_local_bytes
-                  expr: 'sum by(node) (max by(node,volume) (storage:lh_running_replicas) * on(volume) group_left storage:lh_actual_bytes)'
-                # Leave the minimum free space intact. Suppress the estimate
-                # when a bound volume is missing its actual-size metric.
-                - record: storage:lh_n1_physical_bytes
-                  expr: '(storage:node_free_bytes - storage:node_capacity_bytes * scalar(homelab_longhorn_min_available_ratio) - scalar(sum(storage:lh_actual_bytes)) + (storage:lh_distinct_local_bytes or 0 * storage:node_capacity_bytes)) and on() (count(storage:lh_actual_bytes) == count(storage:lh_bound_bytes))'
-                - record: storage:pvc_requested_bytes
-                  expr: 'max by(namespace,persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes) * on(namespace,persistentvolumeclaim) group_left(storageclass) max by(namespace,persistentvolumeclaim,storageclass) (kube_persistentvolumeclaim_info{storageclass!="truenas-nfs-media"})'
-                - record: storage:pvc_capacity_bytes
-                  expr: 'max by(namespace,persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes) <= on(namespace,persistentvolumeclaim) group_left(storageclass) (1.05 * storage:pvc_requested_bytes)'
-                - record: storage:pvc_used_bytes
-                  expr: 'max by(namespace,persistentvolumeclaim) (kubelet_volume_stats_used_bytes) * on(namespace,persistentvolumeclaim) group_left(storageclass) (storage:pvc_capacity_bytes > bool 0)'
-                - record: storage:pvc_used_ratio
-                  expr: 'storage:pvc_used_bytes / (storage:pvc_capacity_bytes > 0)'
-                - record: storage:cnpg_instance
-                  expr: 'max by(namespace,pod,db_cluster,node) (label_replace(cnpg_collector_up, "db_cluster", "$1", "cluster", "(.+)") * on(namespace,pod) group_left(node) max by(namespace,pod,node) (kube_pod_info{node!=""}))'
+        - name: storage
+          # 1m matches the node-exporter scrape cadence so derivative and
+          # predict_linear panels (growth, time-to-full) sample correctly.
+          interval: 1m
+          rules:
+            - record: storage:node_capacity_bytes
+              expr: 'max by(node) (node_filesystem_size_bytes{job="node-exporter",mountpoint="/var"})'
+            - record: storage:node_free_bytes
+              expr: 'max by(node) (node_filesystem_avail_bytes{job="node-exporter",mountpoint="/var"})'
+            - record: storage:node_used_ratio
+              expr: '1 - storage:node_free_bytes / storage:node_capacity_bytes'
+            - record: storage:lh_budget_bytes
+              expr: '(max by(node) (longhorn_node_storage_capacity_bytes) - max by(node) (longhorn_node_storage_reservation_bytes)) * scalar(homelab_longhorn_overprovision_ratio)'
+            - record: storage:lh_scheduled_bytes
+              expr: 'max by(node) (longhorn_node_storage_scheduled_bytes)'
+            - record: storage:lh_scheduled_ratio
+              expr: 'storage:lh_scheduled_bytes / storage:lh_budget_bytes'
+            - record: storage:lh_bound_bytes
+              expr: 'label_replace(max by(persistentvolume) (kube_persistentvolume_capacity_bytes) and on(persistentvolume) (kube_persistentvolume_status_phase{phase="Bound"} == 1) and on(persistentvolume) kube_persistentvolume_info{storageclass="longhorn"}, "volume", "$1", "persistentvolume", "(.+)")'
+            - record: storage:lh_actual_bytes
+              expr: 'max by(volume) (longhorn_volume_actual_size_bytes) and on(volume) storage:lh_bound_bytes'
+            - record: storage:lh_running_replicas
+              expr: 'max by(node,volume,replica) (longhorn_replica_state{state="running"} == 1) and on(volume) storage:lh_bound_bytes'
+            - record: storage:lh_local_bytes
+              expr: 'sum by(node) (storage:lh_running_replicas * on(volume) group_left storage:lh_actual_bytes)'
+            - record: storage:lh_retained_bytes
+              expr: 'sum by(node) (max by(node,volume,replica) (longhorn_replica_info) * on(volume) group_left label_replace(max by(persistentvolume) (kube_persistentvolume_capacity_bytes) and on(persistentvolume) (kube_persistentvolume_status_phase{phase="Released"} == 1), "volume", "$1", "persistentvolume", "(.+)"))'
+            # With two replicas and three hosts each survivor must fit all
+            # bound volumes, plus the retained replicas already on that host.
+            - record: storage:lh_n1_schedule_bytes
+              expr: 'storage:lh_budget_bytes - (storage:lh_retained_bytes or 0 * storage:lh_budget_bytes) - scalar(sum(storage:lh_bound_bytes))'
+            # Only credit one local copy per volume against rebuild cost.
+            - record: storage:lh_distinct_local_bytes
+              expr: 'sum by(node) (max by(node,volume) (storage:lh_running_replicas) * on(volume) group_left storage:lh_actual_bytes)'
+            # Leave the minimum free space intact. Suppress the estimate
+            # when a bound volume is missing its actual-size metric.
+            - record: storage:lh_n1_physical_bytes
+              expr: '(storage:node_free_bytes - storage:node_capacity_bytes * scalar(homelab_longhorn_min_available_ratio) - scalar(sum(storage:lh_actual_bytes)) + (storage:lh_distinct_local_bytes or 0 * storage:node_capacity_bytes)) and on() (count(storage:lh_actual_bytes) == count(storage:lh_bound_bytes))'
+            - record: storage:pvc_requested_bytes
+              expr: 'max by(namespace,persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes) * on(namespace,persistentvolumeclaim) group_left(storageclass) max by(namespace,persistentvolumeclaim,storageclass) (kube_persistentvolumeclaim_info{storageclass!="truenas-nfs-media"})'
+            - record: storage:pvc_capacity_bytes
+              expr: 'max by(namespace,persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes) <= on(namespace,persistentvolumeclaim) group_left(storageclass) (1.05 * storage:pvc_requested_bytes)'
+            - record: storage:pvc_used_bytes
+              expr: 'max by(namespace,persistentvolumeclaim) (kubelet_volume_stats_used_bytes) * on(namespace,persistentvolumeclaim) group_left(storageclass) (storage:pvc_capacity_bytes > bool 0)'
+            - record: storage:pvc_used_ratio
+              expr: 'storage:pvc_used_bytes / (storage:pvc_capacity_bytes > 0)'
+            - record: storage:cnpg_instance
+              expr: 'max by(namespace,pod,db_cluster,node) (label_replace(cnpg_collector_up, "db_cluster", "$1", "cluster", "(.+)") * on(namespace,pod) group_left(node) max by(namespace,pod,node) (kube_pod_info{node!=""}))'

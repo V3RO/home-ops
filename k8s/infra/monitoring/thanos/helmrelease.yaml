@@ -29,7 +29,7 @@ spec:
   values:
     thanos:
       global:
-        # No Prometheus Operator in this cluster, so no PrometheusRule CRD.
+        # Rules are provisioned explicitly via PrometheusRule.
         thanosRules:
           enabled: false
 
@@ -56,8 +56,6 @@ spec:
         endpoints:
           static:
             - prometheus-thanos-sidecar.monitoring.svc.cluster.local:10901
-            # Temporary during handoff: query both heads until the legacy block is in S3.
-            - prometheus-shadow.monitoring.svc.cluster.local:10901
         resources:
           requests:
             cpu: 50m
