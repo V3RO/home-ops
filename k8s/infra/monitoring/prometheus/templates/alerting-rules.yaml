@@ -8,11 +8,5 @@ metadata:
   labels:
     monitoring.schober.dev/instance: homelab
 spec:
-  groups:
-  {{- range ($.Files.Get (printf "rules/%s.yaml" $name) | fromYaml).groups }}
-    {{- range .rules }}
-      {{- $_ := set .labels "migration" "shadow" }}
-    {{- end }}
-    - {{ toYaml . | nindent 6 | trim }}
-  {{- end }}
+{{ $.Files.Get (printf "rules/%s.yaml" $name) | indent 2 }}
 {{- end }}
