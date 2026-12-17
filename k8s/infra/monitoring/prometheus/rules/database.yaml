@@ -1,0 +1,111 @@
+groups:
+  - name: database.rules
+    interval: 1m
+    rules:
+      - record: database:desired_instances
+        expr: max by(namespace,db_cluster) (kube_cnpg_desired_instances)
+      - record: database:primary
+        expr: (max by(namespace,pod) (cnpg_pg_replication_in_recovery{job="cnpg"}) == 0) + on(namespace,pod) group_left(db_cluster) (storage:cnpg_instance == 1)
+      - record: database:streaming_replicas
+        expr: max by(namespace,db_cluster) (cnpg_pg_replication_streaming_replicas{job="cnpg"} * on(namespace,pod) group_left(db_cluster) database:primary)
+      - record: database:connection_ratio
+        expr: sum by(namespace,pod) (cnpg_backends_total{job="cnpg",datname!=""}) / (max by(namespace,pod) (cnpg_pg_settings_setting{job="cnpg",name="max_connections"}) > 0)
+      - record: database:size_bytes
+        expr: sum by(namespace,db_cluster) (cnpg_pg_database_size_bytes{job="cnpg"} * on(namespace,pod) group_left(db_cluster) database:primary)
+
+      - alert: CNPGInventoryMissing
+        expr: |
+          absent(kube_cnpg_desired_instances)
+        for: 10m
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'CNPG cluster inventory missing'
+          description: 'Check kube-state-metrics custom resource collection.'
+      - alert: CNPGOperatorUnavailable
+        expr: |
+          (sum(up{job="cnpg-operator"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: critical, component: database, service: cnpg}
+        annotations:
+          summary: 'CNPG operator metrics unavailable'
+          description: 'Verify operator deployment and scrape status.'
+      - alert: CNPGOperatorReconcileErrors
+        expr: |
+          sum by(controller) (increase(controller_runtime_reconcile_errors_total{job="cnpg-operator"}[15m])) > 0
+        for: 10m
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'CNPG {{ $labels.controller }} reconciliation errors'
+          description: 'Inspect operator events and logs.'
+      - alert: CNPGPrimaryUnavailable
+        expr: |
+          database:desired_instances unless on(namespace,db_cluster) (count by(namespace,db_cluster) (database:primary) == 1)
+        for: 3m
+        labels: {severity: critical, component: database, service: cnpg}
+        annotations:
+          summary: 'Cannot confirm exactly one primary for {{ $labels.namespace }}/{{ $labels.db_cluster }}'
+          description: 'Verify primary role, cluster status and instance metrics before intervening.'
+      - alert: CNPGReplicationDegraded
+        expr: |
+          (database:desired_instances - 1 > database:streaming_replicas) or ((database:desired_instances > 1) and on(namespace,db_cluster) (count by(namespace,db_cluster) (database:primary) == 1) unless on(namespace,db_cluster) database:streaming_replicas)
+        for: 10m
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'Fewer streaming standbys than expected for {{ $labels.namespace }}/{{ $labels.db_cluster }}'
+          description: 'Inspect replica health and streaming connections.'
+      - alert: CNPGReplicationLag
+        expr: |
+          max by(namespace,pod) (cnpg_pg_replication_lag{job="cnpg"}) > 60
+        for: 10m
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'Replication lag exceeds 60 seconds on {{ $labels.namespace }}/{{ $labels.pod }}'
+          description: 'Check WAL replay progress and storage latency.'
+      - alert: CNPGPrimaryChanged
+        expr: |
+          changes(kube_cnpg_primary_since_seconds[10m]) > 0
+        for: 0s
+        labels: {severity: info, component: database, service: cnpg}
+        annotations:
+          summary: 'Primary changed for {{ $labels.namespace }}/{{ $labels.db_cluster }}'
+          description: 'Check whether this was a planned switchover or a failover.'
+      - alert: CNPGWALArchivingFailed
+        expr: |
+          min by(namespace,db_cluster) (kube_cnpg_archiving_ready) == 0
+        for: 10m
+        labels: {severity: critical, component: database, service: cnpg}
+        annotations:
+          summary: 'Continuous archiving failed on {{ $labels.namespace }}/{{ $labels.db_cluster }}'
+          description: 'Verify the Barman plugin and object storage availability.'
+      - alert: CNPGWALBacklog
+        expr: |
+          max by(namespace,pod) (cnpg_collector_pg_wal_archive_status{job="cnpg",value="ready"}) > 0
+        for: 15m
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'Sustained WAL archive queue on {{ $labels.namespace }}/{{ $labels.pod }}'
+          description: 'Check archive throughput and available WAL disk space.'
+      - alert: CNPGConnectionsHigh
+        expr: |
+          database:connection_ratio > 0.85
+        for: 10m
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'Client connections above 85% on {{ $labels.namespace }}/{{ $labels.pod }}'
+          description: 'Inspect connection pools and idle sessions.'
+      - alert: CNPGLongTransaction
+        expr: |
+          max by(namespace,pod) (cnpg_backends_max_tx_duration_seconds{job="cnpg",datname!=""}) > 900
+        for: 5m
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'Transaction over 15 minutes on {{ $labels.namespace }}/{{ $labels.pod }}'
+          description: 'Review active transactions and blocking locks.'
+      - alert: CNPGDeadlocks
+        expr: |
+          sum by(namespace,pod) (increase(cnpg_pg_stat_database_deadlocks{job="cnpg"}[15m])) > 0
+        for: 0s
+        labels: {severity: warning, component: database, service: cnpg}
+        annotations:
+          summary: 'PostgreSQL deadlocks on {{ $labels.namespace }}/{{ $labels.pod }}'
+          description: 'Check application retries and transaction ordering.'

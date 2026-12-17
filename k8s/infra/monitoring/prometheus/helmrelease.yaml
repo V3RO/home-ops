@@ -33,6 +33,7 @@ spec:
           - apiGroups: [external-secrets.io]
             resources: [externalsecrets]
             verbs: [list, watch]
+          - {apiGroups: [postgresql.cnpg.io], resources: [clusters], verbs: [list, watch]}
       customResourceState:
         enabled: true
         config:
@@ -71,6 +72,27 @@ spec:
                       gauge:
                         path: [status, refreshTime]
                         nilIsZero: true
+              - groupVersionKind: {group: postgresql.cnpg.io, version: v1, kind: Cluster}
+                metricNamePrefix: kube_cnpg
+                labelsFromPath:
+                  db_cluster: [metadata, name]
+                  namespace: [metadata, namespace]
+                metrics:
+                  - name: desired_instances
+                    help: Desired PostgreSQL instances
+                    each:
+                      type: Gauge
+                      gauge: {path: [spec, instances]}
+                  - name: primary_since_seconds
+                    help: Time the current primary was selected
+                    each:
+                      type: Gauge
+                      gauge: {path: [status, currentPrimaryTimestamp]}
+                  - name: archiving_ready
+                    help: Continuous WAL archiving status
+                    each:
+                      type: Gauge
+                      gauge: {path: [status, conditions, '[type=ContinuousArchiving]', status]}
     prometheus-node-exporter:
       rbac:
         pspEnabled: false

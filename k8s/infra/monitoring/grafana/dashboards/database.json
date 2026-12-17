@@ -1,0 +1,570 @@
+{
+   "editable" : true,
+   "panels" : [
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 0,
+            "y" : 0
+         },
+         "id" : 1,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "count(database:desired_instances)",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Clusters",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 6,
+            "y" : 0
+         },
+         "id" : 2,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(storage:cnpg_instance)",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Healthy instances",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 12,
+            "y" : 0
+         },
+         "id" : 3,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "count(database:primary)",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Observed primaries",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 18,
+            "y" : 0
+         },
+         "id" : 4,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum(database:streaming_replicas)",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Streaming standbys",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "s"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 8
+         },
+         "id" : 5,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "max by(pod) (cnpg_pg_replication_lag{job=\"cnpg\"})",
+               "legendFormat" : "{{pod}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Replication lag (seconds)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 8
+         },
+         "id" : 6,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "max by(pod) (cnpg_collector_pg_wal_archive_status{job=\"cnpg\",value=\"ready\"})",
+               "legendFormat" : "{{pod}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "WAL awaiting archive",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "percentunit"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 16
+         },
+         "id" : 7,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "database:connection_ratio",
+               "legendFormat" : "{{pod}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Connection utilization",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "s"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 16
+         },
+         "id" : 8,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "max by(pod) (cnpg_backends_max_tx_duration_seconds{job=\"cnpg\",datname!=\"\"})",
+               "legendFormat" : "{{pod}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Longest transaction (seconds)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 24
+         },
+         "id" : 9,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(pod) (increase(cnpg_pg_stat_database_deadlocks{job=\"cnpg\"}[15m]))",
+               "legendFormat" : "{{pod}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Deadlocks (15m)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 24
+         },
+         "id" : 10,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "changes(kube_cnpg_primary_since_seconds[1h])",
+               "legendFormat" : "{{db_cluster}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Primary changes (1h)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "bytes"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 32
+         },
+         "id" : 11,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "database:size_bytes",
+               "legendFormat" : "{{db_cluster}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Database size (bytes)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "h"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 32
+         },
+         "id" : 12,
+         "options" : {
+            "legend" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "(time() - versitygw_cnpg_latest_backup_timestamp_seconds) / 3600",
+               "legendFormat" : "{{db_cluster}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Latest complete backup age (hours)",
+         "type" : "timeseries"
+      }
+   ],
+   "refresh" : "1m",
+   "schemaVersion" : 39,
+   "tags" : [
+      "database"
+   ],
+   "time" : {
+      "from" : "now-3h",
+      "to" : "now"
+   },
+   "timezone" : "browser",
+   "title" : "PostgreSQL Fleet",
+   "uid" : "homelab-database",
+   "version" : 1
+}

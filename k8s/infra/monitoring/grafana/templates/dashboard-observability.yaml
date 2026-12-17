@@ -12,3 +12,5 @@ data:
 {{ .Files.Get "dashboards/gitops.json" | indent 4 }}
   credentials.json: |-
 {{ .Files.Get "dashboards/credentials.json" | indent 4 }}
+  database.json: |-
+{{ .Files.Get "dashboards/database.json" | indent 4 }}

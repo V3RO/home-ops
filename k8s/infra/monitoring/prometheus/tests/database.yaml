@@ -1,0 +1,84 @@
+rule_files:
+  - ../rules/database.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Desired instances known but no instance telemetry at all: no primary
+  # can be confirmed, so the critical alert fires past the 3m for.
+  - interval: 1m
+    input_series:
+      - series: 'kube_cnpg_desired_instances{namespace="media",db_cluster="app"}'
+        values: '2x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CNPGPrimaryUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: CNPGPrimaryUnavailable
+              severity: critical
+              component: database
+              service: cnpg
+              namespace: media
+              db_cluster: app
+            exp_annotations:
+              summary: 'Cannot confirm exactly one primary for media/app'
+              description: 'Verify primary role, cluster status and instance metrics before intervening.'
+
+  # One healthy primary but zero streaming standbys on a 2-instance cluster:
+  # degraded fires at 11m, primary check stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'kube_cnpg_desired_instances{namespace="media",db_cluster="app"}'
+        values: '2x15'
+      - series: 'storage:cnpg_instance{namespace="media",pod="app-1",db_cluster="app"}'
+        values: '1x15'
+      - series: 'storage:cnpg_instance{namespace="media",pod="app-2",db_cluster="app"}'
+        values: '1x15'
+      - series: 'cnpg_pg_replication_in_recovery{job="cnpg",namespace="media",pod="app-1"}'
+        values: '0x15'
+      - series: 'cnpg_pg_replication_in_recovery{job="cnpg",namespace="media",pod="app-2"}'
+        values: '1x15'
+      - series: 'cnpg_pg_replication_streaming_replicas{job="cnpg",namespace="media",pod="app-1"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: CNPGPrimaryUnavailable
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: CNPGReplicationDegraded
+        exp_alerts:
+          - exp_labels:
+              alertname: CNPGReplicationDegraded
+              severity: warning
+              component: database
+              service: cnpg
+              namespace: media
+              db_cluster: app
+            exp_annotations:
+              summary: 'Fewer streaming standbys than expected for media/app'
+              description: 'Inspect replica health and streaming connections.'
+
+  # Sizes are summed per cluster via the primary only: 100 not 200.
+  - interval: 1m
+    input_series:
+      - series: 'kube_cnpg_desired_instances{namespace="media",db_cluster="app"}'
+        values: '2x5'
+      - series: 'storage:cnpg_instance{namespace="media",pod="app-1",db_cluster="app"}'
+        values: '1x5'
+      - series: 'storage:cnpg_instance{namespace="media",pod="app-2",db_cluster="app"}'
+        values: '1x5'
+      - series: 'cnpg_pg_replication_in_recovery{job="cnpg",namespace="media",pod="app-1"}'
+        values: '0x5'
+      - series: 'cnpg_pg_replication_in_recovery{job="cnpg",namespace="media",pod="app-2"}'
+        values: '1x5'
+      - series: 'cnpg_pg_database_size_bytes{job="cnpg",namespace="media",pod="app-1",datname="app"}'
+        values: '100x5'
+      - series: 'cnpg_pg_database_size_bytes{job="cnpg",namespace="media",pod="app-2",datname="app"}'
+        values: '100x5'
+    promql_expr_test:
+      - expr: database:size_bytes
+        eval_time: 4m
+        exp_samples:
+          - labels: 'database:size_bytes{db_cluster="app", namespace="media"}'
+            value: 100
