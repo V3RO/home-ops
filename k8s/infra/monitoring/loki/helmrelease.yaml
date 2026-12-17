@@ -106,6 +106,8 @@ spec:
       # volumeClaimTemplates unchanged. S3 still holds the retained data.
       singleBinary:
         replicas: 1
+        podLabels:
+          monitoring.schober.dev/storage: longhorn
         resources:
           requests:
             cpu: 100m
