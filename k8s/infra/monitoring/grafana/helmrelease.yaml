@@ -123,11 +123,42 @@ spec:
               uid: P8E80F9AEF21F6940
               url: http://loki.monitoring.svc.cluster.local:3100
               access: proxy
+              jsonData:
+                derivedFields:
+                  - name: TraceID
+                    datasourceUid: P214B5B846CF3925F
+                    matcherRegex: '(?:[Tt][Rr][Aa][Cc][Ee][_-]?[Ii][Dd]|[Tt]raceparent)[^a-fA-F0-9]{1,6}(?:00-)?([a-fA-F0-9]{32})\b'
+                    url: '$${__value.raw}'
+                    urlDisplayLabel: View trace
             - name: Tempo
               type: tempo
               uid: P214B5B846CF3925F
               url: http://tempo.monitoring.svc.cluster.local:3200
               access: proxy
+              jsonData:
+                tracesToLogsV2:
+                  datasourceUid: P8E80F9AEF21F6940
+                  spanStartTimeShift: '-1m'
+                  spanEndTimeShift: '1m'
+                  filterByTraceID: false
+                  filterBySpanID: false
+                  customQuery: true
+                  # The backend emitting the log may not be the service producing the span.
+                  query: '{cluster="homelab"} |= "$${__span.traceId}"'
+                tracesToMetrics:
+                  datasourceUid: PBFA97CFB590B2093
+                  spanStartTimeShift: '-15m'
+                  spanEndTimeShift: '15m'
+                  # Deployment names match the gateway service label even on older spans.
+                  tags:
+                    - {key: k8s.deployment.name, value: service}
+                  queries:
+                    - name: Gateway HTTPS requests per second
+                      query: 'mesh:https_requests:rate5m{$$__tags}'
+                    - name: Gateway HTTPS 5xx fraction
+                      query: 'mesh:https_5xx:rate5m{$$__tags} / mesh:https_requests:rate5m{$$__tags}'
+                    - name: Gateway HTTPS p95 (ms)
+                      query: 'mesh:https_p95_ms{$$__tags}'
 
       # Discover labeled dashboard ConfigMaps. The CNPG operator chart creates
       # the official CloudNativePG dashboard as a ConfigMap with
