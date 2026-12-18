@@ -245,6 +245,54 @@ groups:
         annotations:
           summary: 'Loki retention has not succeeded for over an hour'
           description: 'Check Loki compactor logs and object storage access.'
+      - alert: TempoGeneratorMissing
+        expr: |
+          (up{job="tempo"} == 1) unless on(instance) (tempo_metrics_generator_registry_active_series{job="tempo"} and on(instance) prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job="tempo"})
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo metrics-generator signals missing'
+          description: 'Check enabled processors and Prometheus remote write.'
+      - alert: TempoGeneratorWriteStalled
+        expr: |
+          (sum(increase(tempo_metrics_generator_spans_received_total{job="tempo"}[10m])) > 0) and (time() - max(prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job="tempo"}) > 300)
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo metrics delivery stalled'
+          description: 'Check the generator WAL and Prometheus receiver.'
+      - alert: TempoGeneratorWriteFailures
+        expr: |
+          sum(increase(prometheus_remote_storage_samples_failed_total{job="tempo"}[10m])) > 0 or sum(increase(prometheus_remote_storage_exemplars_failed_total{job="tempo"}[10m])) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo failed to write samples or exemplars'
+          description: 'Inspect Prometheus rejection and Tempo remote write logs.'
+      - alert: TempoGeneratorSeriesLimited
+        expr: |
+          sum(increase(tempo_metrics_generator_registry_series_limited_total{job="tempo"}[10m])) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo generator reached its series limit'
+          description: 'Inspect dimensions and active series before increasing the limit.'
+      - alert: TempoGeneratorEdgesDropped
+        expr: |
+          sum(increase(tempo_metrics_generator_processor_service_graphs_dropped_edges_total{job="tempo"}[10m])) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo dropped service graph edges'
+          description: 'Inspect graph cardinality and the pending edge budget.'
+      - alert: TempoGeneratorDiskHigh
+        expr: |
+          max(kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim="tempo-generator-wal"} / kubelet_volume_stats_capacity_bytes{namespace="monitoring",persistentvolumeclaim="tempo-generator-wal"}) > 0.75
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo generator WAL disk over 75% used'
+          description: 'Check remote write backlog and Longhorn capacity.'
       - alert: TempoUnavailable
         expr: |
           (sum(up{job="tempo"}) or vector(0)) == 0

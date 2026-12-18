@@ -16,3 +16,5 @@ data:
 {{ .Files.Get "dashboards/database.json" | indent 4 }}
   mesh.json: |-
 {{ .Files.Get "dashboards/mesh.json" | indent 4 }}
+  apm.json: |-
+{{ .Files.Get "dashboards/apm.json" | indent 4 }}

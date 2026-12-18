@@ -102,6 +102,7 @@ spec:
               jsonData:
                 timeInterval: 1m
                 prometheusType: Thanos
+                exemplarTraceIdDestinations: [{name: traceID, datasourceUid: P214B5B846CF3925F}]
             - name: Prometheus (direct)
               type: prometheus
               uid: P1C687447FDA42966
@@ -110,6 +111,7 @@ spec:
               jsonData:
                 timeInterval: 1m
                 prometheusType: Prometheus
+                exemplarTraceIdDestinations: [{name: traceID, datasourceUid: P214B5B846CF3925F}]
             - name: Alertmanager
               type: alertmanager
               uid: homelab-alertmanager
@@ -136,6 +138,8 @@ spec:
               url: http://tempo.monitoring.svc.cluster.local:3200
               access: proxy
               jsonData:
+                serviceMap:
+                  datasourceUid: PBFA97CFB590B2093
                 tracesToLogsV2:
                   datasourceUid: P8E80F9AEF21F6940
                   spanStartTimeShift: '-1m'
@@ -159,6 +163,8 @@ spec:
                       query: 'mesh:https_5xx:rate5m{$$__tags} / mesh:https_requests:rate5m{$$__tags}'
                     - name: Gateway HTTPS p95 (ms)
                       query: 'mesh:https_p95_ms{$$__tags}'
+                    - name: Server spans per second
+                      query: 'sum(rate(traces_spanmetrics_calls_total{source="tempo",span_kind="SPAN_KIND_SERVER",$$__tags}[5m]))'
 
       # Discover labeled dashboard ConfigMaps. The CNPG operator chart creates
       # the official CloudNativePG dashboard as a ConfigMap with

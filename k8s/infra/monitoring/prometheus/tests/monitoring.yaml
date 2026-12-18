@@ -4,6 +4,73 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
+  # Metrics generator: spans keep arriving but remote write goes quiet for
+  # over 5 minutes while the highest sent timestamp stays flat: pending past
+  # the 5m gate, firing around 10m, clearing once writes resume. Flat idle
+  # inputs must not fire; event counters trip immediately.
+  - interval: 1m
+    input_series:
+      - series: 'tempo_metrics_generator_spans_received_total{job="tempo",instance="tempo-g"}'
+        values: '0+1x20'
+      - series: 'prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job="tempo",instance="tempo-g"}'
+        values: '0x12 780+60x7'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: TempoGeneratorWriteStalled
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoGeneratorWriteStalled
+              severity: warning
+              component: monitoring
+              service: tempo
+            exp_annotations:
+              summary: 'Tempo metrics delivery stalled'
+              description: 'Check the generator WAL and Prometheus receiver.'
+      - eval_time: 14m
+        alertname: TempoGeneratorWriteStalled
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'tempo_metrics_generator_spans_received_total{job="tempo",instance="tempo-idle"}'
+        values: '0x15'
+      - series: 'prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job="tempo",instance="tempo-idle"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: TempoGeneratorWriteStalled
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'tempo_metrics_generator_registry_series_limited_total{job="tempo",instance="tempo-f"}'
+        values: '0x5 1x5'
+      - series: 'prometheus_remote_storage_exemplars_failed_total{job="tempo",instance="tempo-f"}'
+        values: '0x5 1x5'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: TempoGeneratorSeriesLimited
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoGeneratorSeriesLimited
+              severity: warning
+              component: monitoring
+              service: tempo
+            exp_annotations:
+              summary: 'Tempo generator reached its series limit'
+              description: 'Inspect dimensions and active series before increasing the limit.'
+      - eval_time: 7m
+        alertname: TempoGeneratorWriteFailures
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoGeneratorWriteFailures
+              severity: warning
+              component: monitoring
+              service: tempo
+            exp_annotations:
+              summary: 'Tempo failed to write samples or exemplars'
+              description: 'Inspect Prometheus rejection and Tempo remote write logs.'
+
   # Persistent trace queue: capacity metric missing while up fires the
   # unavailable alert; it clears once the metric appears. PVC volume stats
   # cross 75% for the disk alert; a failed enqueue fires immediately.

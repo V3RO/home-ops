@@ -1,0 +1,548 @@
+{
+   "editable" : true,
+   "panels" : [
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 0,
+            "y" : 0
+         },
+         "id" : 1,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "count(count by(service) (traces_spanmetrics_calls_total{source=\"tempo\",span_kind=\"SPAN_KIND_SERVER\"}))",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Server services",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 6,
+            "y" : 0
+         },
+         "id" : 2,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "count(count by(client,server) (traces_service_graph_request_total{source=\"tempo\",connection_type!=\"virtual_node\"})) or vector(0)",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Observed non-virtual edges",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "percentunit"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 12,
+            "y" : 0
+         },
+         "id" : 3,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "max(tempo_metrics_generator_registry_active_series{job=\"tempo\"} / tempo_metrics_generator_registry_max_active_series{job=\"tempo\"})",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Generator series budget used",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "percentunit"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 4,
+            "w" : 6,
+            "x" : 18,
+            "y" : 0
+         },
+         "id" : 4,
+         "options" : {
+            "colorMode" : "value",
+            "graphMode" : "area",
+            "justifyMode" : "auto",
+            "orientation" : "auto",
+            "reduceOptions" : {
+               "calcs" : [
+                  "lastNotNull"
+               ],
+               "fields" : "",
+               "values" : false
+            },
+            "textMode" : "auto"
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "max(kubelet_volume_stats_used_bytes{namespace=\"monitoring\",persistentvolumeclaim=\"tempo-generator-wal\"} / kubelet_volume_stats_capacity_bytes{namespace=\"monitoring\",persistentvolumeclaim=\"tempo-generator-wal\"})",
+               "instant" : true,
+               "refId" : "A"
+            }
+         ],
+         "title" : "Generator WAL disk usage",
+         "type" : "stat"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 8
+         },
+         "id" : 5,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(service) (rate(traces_spanmetrics_calls_total{source=\"tempo\",span_kind=\"SPAN_KIND_SERVER\"}[5m]))",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Server spans per second",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "percentunit"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 8
+         },
+         "id" : 6,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "(sum by(service) (rate(traces_spanmetrics_calls_total{source=\"tempo\",span_kind=\"SPAN_KIND_SERVER\",status_code=\"STATUS_CODE_ERROR\"}[5m])) or 0 * sum by(service) (rate(traces_spanmetrics_calls_total{source=\"tempo\",span_kind=\"SPAN_KIND_SERVER\"}[5m]))) / sum by(service) (rate(traces_spanmetrics_calls_total{source=\"tempo\",span_kind=\"SPAN_KIND_SERVER\"}[5m]))",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Server span error fraction",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "s"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 16
+         },
+         "id" : 7,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "exemplar" : true,
+               "expr" : "histogram_quantile(0.95,sum by(service,le) (rate(traces_spanmetrics_latency_bucket{source=\"tempo\",span_kind=\"SPAN_KIND_SERVER\"}[5m])))",
+               "legendFormat" : "{{service}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Server latency p95",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 16
+         },
+         "id" : 8,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(client,server) (rate(traces_service_graph_request_total{source=\"tempo\"}[5m]))",
+               "legendFormat" : "{{client}} -> {{server}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Requests per second by edge",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "s"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 24
+         },
+         "id" : 9,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "exemplar" : true,
+               "expr" : "histogram_quantile(0.95,sum by(client,server,le) (rate(traces_service_graph_request_server_seconds_bucket{source=\"tempo\"}[5m])))",
+               "legendFormat" : "{{client}} -> {{server}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Edge latency p95 (server)",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "ops"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 24
+         },
+         "id" : 10,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(client,server) (rate(traces_service_graph_request_failed_total{source=\"tempo\"}[5m])) or 0 * sum by(client,server) (rate(traces_service_graph_request_total{source=\"tempo\"}[5m]))",
+               "legendFormat" : "{{client}} -> {{server}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Edge failures per second",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "short"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 0,
+            "y" : 32
+         },
+         "id" : 11,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "sum by(reason) (increase(tempo_metrics_generator_spans_discarded_total{job=\"tempo\"}[15m]))",
+               "legendFormat" : "{{reason}}",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Spans excluded from metrics / 15m",
+         "type" : "timeseries"
+      },
+      {
+         "datasource" : {
+            "type" : "prometheus",
+            "uid" : "PBFA97CFB590B2093"
+         },
+         "fieldConfig" : {
+            "defaults" : {
+               "unit" : "s"
+            },
+            "overrides" : []
+         },
+         "gridPos" : {
+            "h" : 8,
+            "w" : 12,
+            "x" : 12,
+            "y" : 32
+         },
+         "id" : 12,
+         "options" : {
+            "legend" : {
+               "displayMode" : "list",
+               "placement" : "bottom",
+               "showLegend" : true
+            },
+            "tooltip" : {
+               "mode" : "multi",
+               "sort" : "none"
+            }
+         },
+         "targets" : [
+            {
+               "datasource" : {
+                  "type" : "prometheus",
+                  "uid" : "PBFA97CFB590B2093"
+               },
+               "expr" : "time() - max(prometheus_remote_storage_queue_highest_sent_timestamp_seconds{job=\"tempo\"} > 0)",
+               "legendFormat" : "Last sent sample",
+               "refId" : "A"
+            }
+         ],
+         "title" : "Remote write age",
+         "type" : "timeseries"
+      }
+   ],
+   "refresh" : "1m",
+   "schemaVersion" : 39,
+   "tags" : [
+      "apm"
+   ],
+   "time" : {
+      "from" : "now-3h",
+      "to" : "now"
+   },
+   "timezone" : "browser",
+   "title" : "Application Performance & Service Graphs",
+   "uid" : "homelab-apm",
+   "version" : 1
+}
