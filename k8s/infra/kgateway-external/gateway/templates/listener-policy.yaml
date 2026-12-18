@@ -14,6 +14,23 @@ spec:
       name: kgateway-external
   default:
     httpSettings:
+      # Allowlist only: no URLs, query strings, client addresses or arbitrary headers.
+      accessLog:
+        - fileSink:
+            path: /dev/stdout
+            jsonFormat:
+              log_type: gateway_access
+              timestamp: '%START_TIME%'
+              service_name: kgateway-external
+              trace_id: '%TRACE_ID%'
+              span_id: '%SPAN_ID%'
+              http_request_method: '%REQ(:METHOD)%'
+              http_response_status_code: '%RESPONSE_CODE%'
+              duration_ms: '%DURATION%'
+              upstream_cluster: '%UPSTREAM_CLUSTER_RAW%'
+              request_bytes: '%BYTES_RECEIVED%'
+              response_bytes: '%BYTES_SENT%'
+              response_flags: '%RESPONSE_FLAGS%'
       tracing:
         clientSampling: 100
         randomSampling: 100
