@@ -402,3 +402,44 @@ tests:
             exp_annotations:
               summary: 'OpenTelemetry pod admission errors'
               description: 'Inspect the pod webhook and Instrumentation configuration in otel-lab.'
+
+  # Probe liveness: a fresh client->server edge every two minutes keeps the
+  # 10m increase window non-zero; a silent counter fires past the 3m gate
+  # once the window drains and recovers when edges resume.
+  - interval: 1m
+    input_series:
+      - series: 'traces_service_graph_request_total{source="tempo",client="otel-python-probe",server="otel-frontend"}'
+        values: '0+1x6 6x15 7+1x6'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: OtelProbeTraceMissing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: OtelProbeTraceMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: OtelProbeTraceMissing
+              severity: warning
+              component: monitoring
+              service: otel-python-probe
+            exp_annotations:
+              summary: 'Python probe traces are missing'
+              description: 'No new probe to frontend service graph requests in 10 minutes. Check the probe, injection, Alloy and Tempo.'
+      - eval_time: 23m
+        alertname: OtelProbeTraceMissing
+        exp_alerts: []
+
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OtelProbeTraceMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: OtelProbeTraceMissing
+              severity: warning
+              component: monitoring
+              service: otel-python-probe
+            exp_annotations:
+              summary: 'Python probe traces are missing'
+              description: 'No new probe to frontend service graph requests in 10 minutes. Check the probe, injection, Alloy and Tempo.'

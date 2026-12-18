@@ -197,6 +197,38 @@ def main():
             scope="github.com/grafana/grafana/pkg/api/webassets",
         ))
 
+        # Mealie postgres client span: statement-like operation and injected
+        # peer.service get normalized to safe constants.
+        post_traces(span_fixture(
+            "mealie", "mealie",
+            "eeee11112222333344445555666600ee", "555555555555550e",
+            name="MARKER",
+            extra_attrs=[
+                {"key": "db.system", "value": {"stringValue": "postgresql"}},
+                {"key": "db.operation.name", "value": {"stringValue": "SELECT MARKER"}},
+                {"key": "peer.service", "value": {"stringValue": "MARKER"}},
+            ],
+        ))
+
+        # Mealie HTTP server span: method + route become the operation name.
+        post_traces(span_fixture(
+            "mealie", "mealie",
+            "eeee22222222333344445555666600ee", "555555555555551e",
+            name="MARKER",
+            extra_attrs=[
+                {"key": "http.method", "value": {"stringValue": "GET"}},
+                {"key": "http.route", "value": {"stringValue": "/api/app/about"}},
+            ],
+        ))
+
+        # FastAPI ASGI send span: noisy internal name folds to a constant.
+        post_traces(span_fixture(
+            "mealie", "mealie",
+            "eeee33333333333344445555666600ee", "555555555555552e",
+            name="MARKER http send",
+            scope="opentelemetry.instrumentation.fastapi",
+        ))
+
         # Gateway producer: keep original normalization + URL scrubbing.
         post_traces(span_fixture(
             "internal-gateway.istio-ingress-internal", "istio-ingress-internal",
@@ -207,7 +239,7 @@ def main():
             ],
         ))
 
-        wait_ready(sink_log, "dddd11112222333344445555666600dd", timeout=20)
+        wait_ready(sink_log, "eeee33333333333344445555666600ee", timeout=20)
         time.sleep(3)
         for p in procs:
             p.terminate()
@@ -234,6 +266,14 @@ def main():
             failures.append("RPC operation missing")
         if not re.search(r"Name\s*:\s*github[.]com/grafana/grafana/pkg/api/webassets", data):
             failures.append("scope-derived operation missing")
+        if "peer.service: Str(mealie-postgres)" not in data:
+            failures.append("mealie peer.service missing")
+        if not re.search(r"Name\s*:\s*postgresql\b", data):
+            failures.append("postgresql operation missing")
+        if not re.search(r"Name\s*:\s*GET /api/app/about", data):
+            failures.append("route-derived operation missing")
+        if not re.search(r"Name\s*:\s*ASGI send", data):
+            failures.append("ASGI operation missing")
 
         if failures:
             print("FAIL")

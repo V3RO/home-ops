@@ -18,6 +18,14 @@ groups:
         annotations:
           summary: 'OpenTelemetry pod admission errors'
           description: 'Inspect the pod webhook and Instrumentation configuration in otel-lab.'
+      - alert: OtelProbeTraceMissing
+        expr: |
+          (sum(increase(traces_service_graph_request_total{source="tempo",client="otel-python-probe",server="otel-frontend"}[10m])) or vector(0)) == 0
+        for: 3m
+        labels: {severity: warning, component: monitoring, service: otel-python-probe}
+        annotations:
+          summary: 'Python probe traces are missing'
+          description: 'No new probe to frontend service graph requests in 10 minutes. Check the probe, injection, Alloy and Tempo.'
       - alert: KubeStateMetricsUnavailable
         expr: |
           (sum(up{job="kube-state-metrics"}) or vector(0)) == 0

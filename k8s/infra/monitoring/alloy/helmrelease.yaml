@@ -167,12 +167,24 @@ spec:
                 statements = [
                   `keep_keys(attributes, ["http.request.method", "http.method", "http.status_code", "http.response.status_code", "http.route", "rpc.system", "rpc.service", "rpc.method", "db.system", "db.system.name", "db.operation", "db.operation.name", "error.type"])`,
                   `delete_key(attributes, "http.route") where attributes["http.route"] != nil and (not IsString(attributes["http.route"]) or IsMatch(attributes["http.route"], "[?#]"))`,
+                  `delete_key(attributes, "db.operation.name") where attributes["db.operation.name"] != nil and not IsMatch(attributes["db.operation.name"], "^(SELECT|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|GET|SET)$")`,
+                  `delete_key(attributes, "db.operation") where attributes["db.operation"] != nil and not IsMatch(attributes["db.operation"], "^(SELECT|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|GET|SET)$")`,
+                  `set(attributes["db.operation.name"], attributes["db.operation"]) where attributes["db.operation.name"] == nil and IsString(attributes["db.operation"])`,
+                  `set(attributes["peer.service"], "mealie-postgres") where resource.attributes["service.name"] == "mealie" and (attributes["db.system"] == "postgresql" or attributes["db.system.name"] == "postgresql")`,
+                  `set(cache["asgi"], "ASGI send") where instrumentation_scope.name == "opentelemetry.instrumentation.fastapi" and IsMatch(name, " http send$")`,
+                  `set(cache["asgi"], "ASGI receive") where instrumentation_scope.name == "opentelemetry.instrumentation.fastapi" and IsMatch(name, " http receive$")`,
                   `set(name, "operation")`,
+                  `set(name, "internal") where kind == SPAN_KIND_INTERNAL`,
+                  `set(name, cache["asgi"]) where IsString(cache["asgi"])`,
                   `set(name, instrumentation_scope.name) where IsString(instrumentation_scope.name) and IsMatch(instrumentation_scope.name, "^(github[.]com/grafana/grafana/pkg/[a-zA-Z0-9_./-]+|component-main)$")`,
                   `set(name, attributes["rpc.method"]) where IsString(attributes["rpc.method"]) and IsMatch(attributes["rpc.method"], "^[a-zA-Z0-9_.]+/[a-zA-Z0-9_]+$")`,
                   `set(name, Concat([attributes["rpc.service"], attributes["rpc.method"]], "/")) where IsString(attributes["rpc.service"]) and IsString(attributes["rpc.method"])`,
                   `set(name, attributes["http.route"]) where IsString(attributes["http.route"])`,
-                  `set(name, attributes["db.operation.name"]) where IsString(attributes["db.operation.name"])`,
+                  `set(name, Concat([attributes["http.method"], name], " ")) where IsString(attributes["http.route"]) and IsMatch(attributes["http.method"], "^(GET|HEAD|PUT|POST|PATCH|DELETE|OPTIONS)$")`,
+                  `set(name, Concat([attributes["http.request.method"], attributes["http.route"]], " ")) where IsString(attributes["http.route"]) and IsMatch(attributes["http.request.method"], "^(GET|HEAD|PUT|POST|PATCH|DELETE|OPTIONS)$")`,
+                  `set(name, "postgresql") where attributes["db.system"] == "postgresql" or attributes["db.system.name"] == "postgresql"`,
+                  `set(name, "redis") where attributes["db.system"] == "redis" or attributes["db.system.name"] == "redis"`,
+                  `set(name, Concat([name, attributes["db.operation.name"]], " ")) where (name == "postgresql" or name == "redis") and IsString(attributes["db.operation.name"])`,
                 ]
               }
               trace_statements {
