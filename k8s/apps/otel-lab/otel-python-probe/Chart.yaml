@@ -1,0 +1,9 @@
+apiVersion: v2
+name: otel-python-probe
+description: "Low-rate synthetic client exercising otel-lab auto-instrumentation"
+type: application
+version: 0.1.0
+dependencies:
+  - name: home-ops-app-chart
+    version: 0.3.2
+    repository: oci://zot.schober.dev/charts

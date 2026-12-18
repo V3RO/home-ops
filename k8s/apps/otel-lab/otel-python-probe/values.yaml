@@ -1,0 +1,62 @@
+home-ops-app-chart:
+  image:
+    repository: python
+    tag: "3.12.12-slim-bookworm"
+
+  # Outbound-only synthetic client: POSTs to the reference frontend so the
+  # injected Python auto-instrumentation (stdlib urllib is instrumented)
+  # produces a client span joined to the frontend/backend server spans.
+  command:
+    - python
+    - -Bu
+    - -c
+  args:
+    - |
+      import time
+      import urllib.request
+
+      URL = "http://otel-frontend:9898/echo"
+
+      while True:
+          try:
+              req = urllib.request.Request(URL, data=b"probe", method="POST")
+              with urllib.request.urlopen(req, timeout=5) as resp:
+                  print("probe status:", resp.status, flush=True)
+          except OSError as exc:
+              print("probe failed:", exc, flush=True)
+          time.sleep(120)
+
+  # No inbound traffic: the pod only makes outbound requests.
+  ports: []
+  service:
+    enabled: false
+
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-python: "homelab"
+
+  env:
+    - name: OTEL_SERVICE_NAME
+      value: otel-python-probe
+    # Synthetic traffic only; always sampled regardless of the parent.
+    - name: OTEL_TRACES_SAMPLER
+      value: always_on
+
+  resources:
+    requests:
+      cpu: 5m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
