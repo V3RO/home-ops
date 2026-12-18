@@ -23,6 +23,29 @@ spec:
     remediation:
       retries: 3
       remediateLastFailure: true
+  # Homarr lacks pod annotations; scope its namespace opt-in to the app, never CNPG.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: MutatingWebhookConfiguration
+              name: otel-operator-mutation
+            patch: |
+              apiVersion: admissionregistration.k8s.io/v1
+              kind: MutatingWebhookConfiguration
+              metadata:
+                name: otel-operator-mutation
+              webhooks:
+                - name: mpod.kb.io
+                  matchConditions:
+                    - name: limit-shared-namespaces
+                      expression: >-
+                        !(request.namespace in ['media', 'homarr']) ||
+                        (has(object.metadata.labels) && 'app.kubernetes.io/instance' in object.metadata.labels &&
+                        'app.kubernetes.io/name' in object.metadata.labels &&
+                        object.metadata.labels['app.kubernetes.io/instance'] == object.metadata.labels['app.kubernetes.io/name'] &&
+                        ((request.namespace == 'media' && object.metadata.labels['app.kubernetes.io/name'] == 'seerr') ||
+                        (request.namespace == 'homarr' && object.metadata.labels['app.kubernetes.io/name'] == 'homarr' && object.spec.serviceAccountName == 'homarr')))
   values:
     opentelemetry-operator:
       fullnameOverride: otel-operator
@@ -44,12 +67,12 @@ spec:
             matchExpressions:
               - key: kubernetes.io/metadata.name
                 operator: In
-                values: [otel-lab, mealie, homepage]
+                values: [otel-lab, mealie, homepage, media, homarr]
       manager:
         podLabels:
           istio.io/dataplane-mode: none
         extraArgs:
-          - --watch-namespace=otel-lab,mealie,homepage
+          - --watch-namespace=otel-lab,mealie,homepage,media,homarr
           - --enable-go-instrumentation=false
           - --enable-apache-httpd-instrumentation=false
           - --enable-nginx-instrumentation=false
