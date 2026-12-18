@@ -56,6 +56,7 @@ spec:
       - name: cnpg
         labels:
           istio.io/dataplane-mode: none
+      - name: otel-lab
       - name: monitoring
         labels:
           pod-security.kubernetes.io/enforce: privileged

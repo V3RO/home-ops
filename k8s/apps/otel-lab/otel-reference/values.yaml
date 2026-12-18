@@ -1,0 +1,52 @@
+frontend:
+  fullnameOverride: otel-frontend
+  backend: http://otel-backend:9898/echo
+  # Only the echo operation; never route Podinfo's debug or fault injection API.
+  httpRoute:
+    enabled: true
+    hostnames: [otel-lab.schober.dev]
+    parentRefs:
+      - name: internal-gateway
+        namespace: istio-ingress-internal
+        sectionName: https
+    rules:
+      - matches:
+          - method: POST
+            path: {type: Exact, value: /echo}
+  service: &service
+    grpcPort: 0
+  otel: &otel
+    enabled: true
+    endpoint: http://alloy.monitoring.svc.cluster.local:4318
+    protocol: http/protobuf
+    sampler: parentbased_always_on
+    resourceAttributes:
+      k8s.cluster.name: homelab
+      deployment.environment.name: homelab
+  # Use the chart's annotated Prometheus endpoint and node-local stdout collection once.
+  extraEnvs: &env
+    - name: OTEL_METRICS_EXPORTER
+      value: none
+    - name: OTEL_LOGS_EXPORTER
+      value: none
+    - name: OTEL_PROPAGATORS
+      value: tracecontext
+  resources: &resources
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+  securityContext: &security
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 10001
+    capabilities: {drop: [ALL]}
+    seccompProfile: {type: RuntimeDefault}
+backend:
+  fullnameOverride: otel-backend
+  # Only the backend logs requests: the frontend sends a fixed URL, not client query strings.
+  logLevel: debug
+  service: *service
+  otel: *otel
+  extraEnvs: *env
+  resources: *resources
+  securityContext: *security

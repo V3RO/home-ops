@@ -1,0 +1,14 @@
+apiVersion: v2
+name: otel-reference
+description: Two-service OpenTelemetry reference request through the internal gateway
+type: application
+version: 0.1.0
+dependencies:
+  - name: podinfo
+    alias: frontend
+    repository: https://stefanprodan.github.io/podinfo
+    version: 7.0.0
+  - name: podinfo
+    alias: backend
+    repository: https://stefanprodan.github.io/podinfo
+    version: 7.0.0
