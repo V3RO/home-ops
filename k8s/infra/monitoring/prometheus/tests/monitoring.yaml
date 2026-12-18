@@ -1,0 +1,232 @@
+rule_files:
+  - ../rules/monitoring.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # WAL corruption found at replay on startup: non-zero counter while uptime
+  # <1h fires immediately; a flat counter is ignored afterwards; a later
+  # increase fires again.
+  - interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="loki",instance="loki"}'
+        values: '0x70'
+      - series: 'loki_ingester_wal_corruptions_total{job="loki",instance="loki",type="segment"}'
+        values: '1x62 2x7'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: LokiWALCorruption
+        exp_alerts:
+          - exp_labels:
+              alertname: LokiWALCorruption
+              severity: warning
+              component: monitoring
+              service: loki
+              instance: loki
+              job: loki
+              type: segment
+            exp_annotations:
+              summary: 'Loki WAL corruption detected (segment)'
+              description: 'Recovery may be incomplete. Inspect replay logs and PVC health before any restart or repair.'
+      - eval_time: 61m
+        alertname: LokiWALCorruption
+        exp_alerts: []
+      - eval_time: 64m
+        alertname: LokiWALCorruption
+        exp_alerts:
+          - exp_labels:
+              alertname: LokiWALCorruption
+              severity: warning
+              component: monitoring
+              service: loki
+              instance: loki
+              job: loki
+              type: segment
+            exp_annotations:
+              summary: 'Loki WAL corruption detected (segment)'
+              description: 'Recovery may be incomplete. Inspect replay logs and PVC health before any restart or repair.'
+
+  # Spans keep arriving but no block flushes for over 15 minutes after the
+  # startup guard: pending once uptime exceeds 900s, firing around 21m,
+  # clearing shortly after flushing resumes. Retention stays quiet while
+  # uptime <2h and fires once the hourly job is two hours overdue.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="tempo",instance="tempo"}'
+        values: '1x150'
+      - series: 'process_start_time_seconds{job="tempo",instance="tempo"}'
+        values: '0x150'
+      - series: 'tempo_distributor_spans_received_total{job="tempo",instance="tempo"}'
+        values: '0+10x150'
+      - series: 'tempo_live_store_local_blocks_flushed_total{job="tempo",instance="tempo"}'
+        values: '0x23 1+1x126'
+      - series: 'tempo_live_store_local_failed_flushes_total{job="tempo",instance="tempo"}'
+        values: '0x150'
+      - series: 'tempo_live_store_failed_completions_total{job="tempo",instance="tempo"}'
+        values: '0x150'
+      - series: 'tempo_backend_scheduler_work_flushes_failed_total{job="tempo",instance="tempo"}'
+        values: '0x150'
+      - series: 'tempodb_retention_duration_seconds_count{job="tempo",instance="tempo"}'
+        values: '0x150'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TempoBlockFlushStalled
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: TempoBlockFlushStalled
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoBlockFlushStalled
+              severity: warning
+              component: monitoring
+              service: tempo
+            exp_annotations:
+              summary: 'Tempo receives spans without flushing blocks'
+              description: 'Check the live store, WAL and object storage for a backlog.'
+      - eval_time: 26m
+        alertname: TempoBlockFlushStalled
+        exp_alerts: []
+      - eval_time: 120m
+        alertname: TempoRetentionStalled
+        exp_alerts: []
+      - eval_time: 132m
+        alertname: TempoRetentionStalled
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoRetentionStalled
+              severity: warning
+              component: monitoring
+              service: tempo
+              instance: tempo
+              job: tempo
+            exp_annotations:
+              summary: 'Tempo retention has not run for two hours'
+              description: 'Inspect hourly retention jobs in the backend scheduler and worker.'
+
+  # Same shape but no spans arrive: an idle monolith without incoming traffic
+  # must not be flagged as stalled.
+  - interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="tempo",instance="tempo-idle"}'
+        values: '0x40'
+      - series: 'tempo_distributor_spans_received_total{job="tempo",instance="tempo-idle"}'
+        values: '0x40'
+      - series: 'tempo_live_store_local_blocks_flushed_total{job="tempo",instance="tempo-idle"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 22m
+        alertname: TempoBlockFlushStalled
+        exp_alerts: []
+
+  # All persistence signals present except live_store failed flushes, which
+  # only starts reporting at 13m: missing-metric fires at 11m, clears at 14m.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="tempo",instance="tempo-miss"}'
+        values: '1x20'
+      - series: 'tempo_live_store_local_blocks_flushed_total{job="tempo",instance="tempo-miss"}'
+        values: '0x20'
+      - series: 'tempo_live_store_local_failed_flushes_total{job="tempo",instance="tempo-miss"}'
+        values: 'stale stale stale stale stale stale stale stale stale stale stale stale stale 0x7'
+      - series: 'tempo_live_store_failed_completions_total{job="tempo",instance="tempo-miss"}'
+        values: '0x20'
+      - series: 'tempo_backend_scheduler_work_flushes_failed_total{job="tempo",instance="tempo-miss"}'
+        values: '0x20'
+      - series: 'tempodb_retention_duration_seconds_count{job="tempo",instance="tempo-miss"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: TempoLiveStoreMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoLiveStoreMetricsMissing
+              severity: warning
+              component: monitoring
+              service: tempo
+              instance: tempo-miss
+              job: tempo
+            exp_annotations:
+              summary: 'Tempo persistence metrics missing on tempo-miss'
+              description: 'Check exporter compatibility and run the monitoring metric check.'
+      - eval_time: 14m
+        alertname: TempoLiveStoreMetricsMissing
+        exp_alerts: []
+
+  # Event counters stepping once at 5m: all persistence failure and receiver
+  # alerts fire on the first scrape that sees the increase.
+  - interval: 1m
+    input_series:
+      - series: 'otelcol_receiver_failed_spans_total{job="alloy",pod="alloy-0"}'
+        values: '0x5 1x5'
+      - series: 'otelcol_receiver_refused_spans_total{job="alloy",pod="alloy-0"}'
+        values: '0x5 1x5'
+      - series: 'tempo_live_store_local_failed_flushes_total{job="tempo",instance="tempo-f"}'
+        values: '0x5 1x5'
+      - series: 'tempo_live_store_failed_completions_total{job="tempo",instance="tempo-f"}'
+        values: '0x5 1x5'
+      - series: 'tempo_backend_scheduler_work_flushes_failed_total{job="tempo",instance="tempo-f"}'
+        values: '0x5 1x5'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: AlloyReceiverFailedSpans
+        exp_alerts:
+          - exp_labels:
+              alertname: AlloyReceiverFailedSpans
+              severity: warning
+              component: monitoring
+              service: alloy
+              pod: alloy-0
+            exp_annotations:
+              summary: 'Alloy failed to process spans on alloy-0'
+              description: 'Inspect OTLP receiver errors and the trace processing pipeline.'
+      - eval_time: 7m
+        alertname: AlloyReceiverRefusedSpans
+        exp_alerts:
+          - exp_labels:
+              alertname: AlloyReceiverRefusedSpans
+              severity: warning
+              component: monitoring
+              service: alloy
+              pod: alloy-0
+            exp_annotations:
+              summary: 'Alloy refused spans on alloy-0'
+              description: 'Check memory pressure, exporter queues and downstream availability.'
+      - eval_time: 7m
+        alertname: TempoBlockFlushFailures
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoBlockFlushFailures
+              severity: warning
+              component: monitoring
+              service: tempo
+              instance: tempo-f
+              job: tempo
+            exp_annotations:
+              summary: 'Tempo failed to flush trace blocks'
+              description: 'Check Tempo live-store logs and object storage connectivity.'
+      - eval_time: 7m
+        alertname: TempoBlockCompletionFailures
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoBlockCompletionFailures
+              severity: warning
+              component: monitoring
+              service: tempo
+              instance: tempo-f
+              job: tempo
+            exp_annotations:
+              summary: 'Tempo failed to complete trace blocks'
+              description: 'Inspect live-store WAL and PVC health before restarting Tempo.'
+      - eval_time: 7m
+        alertname: TempoSchedulerPersistenceFailures
+        exp_alerts:
+          - exp_labels:
+              alertname: TempoSchedulerPersistenceFailures
+              severity: warning
+              component: monitoring
+              service: tempo
+              instance: tempo-f
+              job: tempo
+            exp_annotations:
+              summary: 'Tempo scheduler failed to persist work'
+              description: 'Check backend scheduler logs and object storage write access.'

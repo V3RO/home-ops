@@ -154,6 +154,22 @@ groups:
         annotations:
           summary: 'Alloy {{ $labels.data_type }} queue over 80% on {{ $labels.pod }}'
           description: 'Check downstream receivers and consider scaling Alloy or reducing ingest.'
+      - alert: AlloyReceiverFailedSpans
+        expr: |
+          sum by(pod) (increase(otelcol_receiver_failed_spans_total{job="alloy"}[10m])) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy failed to process spans on {{ $labels.pod }}'
+          description: 'Inspect OTLP receiver errors and the trace processing pipeline.'
+      - alert: AlloyReceiverRefusedSpans
+        expr: |
+          sum by(pod) (increase(otelcol_receiver_refused_spans_total{job="alloy"}[10m])) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy refused spans on {{ $labels.pod }}'
+          description: 'Check memory pressure, exporter queues and downstream availability.'
       - alert: LokiUnavailable
         expr: |
           (sum(up{job="loki"}) or vector(0)) == 0
@@ -178,6 +194,17 @@ groups:
         annotations:
           summary: 'Loki WAL disk full'
           description: 'Check the Loki PVC immediately. Acknowledged logs may not survive a restart.'
+      # Corruptions during the first hour are counted at WAL replay on startup
+      # and appear before the first scrape, so a flat non-zero counter is only
+      # meaningful while the process is young; afterwards only increases count.
+      - alert: LokiWALCorruption
+        expr: |
+          (loki_ingester_wal_corruptions_total{job="loki"} > 0 and on(instance) (time() - process_start_time_seconds{job="loki"} < 3600)) or increase(loki_ingester_wal_corruptions_total{job="loki"}[15m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: loki}
+        annotations:
+          summary: 'Loki WAL corruption detected ({{ $labels.type }})'
+          description: 'Recovery may be incomplete. Inspect replay logs and PVC health before any restart or repair.'
       - alert: LokiDiscardedSamples
         expr: |
           sum by(reason) (increase(loki_discarded_samples_total{job="loki"}[10m])) > 0
@@ -204,12 +231,12 @@ groups:
           description: 'Check the Tempo pod and scrape target.'
       - alert: TempoBlockFlushFailures
         expr: |
-          increase(tempo_ingester_failed_flushes_total{job="tempo"}[10m]) > 0
+          increase(tempo_live_store_local_failed_flushes_total{job="tempo"}[10m]) > 0
         for: 0s
         labels: {severity: warning, component: monitoring, service: tempo}
         annotations:
           summary: 'Tempo failed to flush trace blocks'
-          description: 'Check Tempo ingester logs and object storage connectivity.'
+          description: 'Check Tempo live-store logs and object storage connectivity.'
       - alert: TempoDiscardedSpans
         expr: |
           sum by(reason) (increase(tempo_discarded_spans_total{job="tempo"}[10m])) > 0
@@ -225,7 +252,51 @@ groups:
         labels: {severity: warning, component: monitoring, service: tempo}
         annotations:
           summary: 'Tempo compaction or retention errors'
-          description: 'Check Tempo compactor logs and object storage access.'
+          description: 'Check the Tempo backend scheduler, worker and object storage access.'
+      - alert: TempoBlockCompletionFailures
+        expr: |
+          increase(tempo_live_store_failed_completions_total{job="tempo"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo failed to complete trace blocks'
+          description: 'Inspect live-store WAL and PVC health before restarting Tempo.'
+      - alert: TempoSchedulerPersistenceFailures
+        expr: |
+          increase(tempo_backend_scheduler_work_flushes_failed_total{job="tempo"}[10m]) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo scheduler failed to persist work'
+          description: 'Check backend scheduler logs and object storage write access.'
+      # Stall thresholds assume a single monolith: live store cuts a block
+      # roughly every 30s, so 15m without a flush while spans arrive is a
+      # backlog; retention runs hourly, so 2h without a run is stalled. The
+      # 900s/7200s uptime guards suppress expected quiet windows after start.
+      - alert: TempoBlockFlushStalled
+        expr: |
+          (sum(increase(tempo_distributor_spans_received_total{job="tempo"}[10m])) > 0) and (sum(increase(tempo_live_store_local_blocks_flushed_total{job="tempo"}[15m])) == 0) and (min(time() - process_start_time_seconds{job="tempo"}) > 900)
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo receives spans without flushing blocks'
+          description: 'Check the live store, WAL and object storage for a backlog.'
+      - alert: TempoLiveStoreMetricsMissing
+        expr: |
+          (up{job="tempo"} == 1) unless on(instance) (tempo_live_store_local_blocks_flushed_total{job="tempo"} and on(instance) tempo_live_store_local_failed_flushes_total{job="tempo"} and on(instance) tempo_live_store_failed_completions_total{job="tempo"} and on(instance) tempo_backend_scheduler_work_flushes_failed_total{job="tempo"} and on(instance) tempodb_retention_duration_seconds_count{job="tempo"})
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo persistence metrics missing on {{ $labels.instance }}'
+          description: 'Check exporter compatibility and run the monitoring metric check.'
+      - alert: TempoRetentionStalled
+        expr: |
+          (time() - process_start_time_seconds{job="tempo"} > 7200) and on(instance) (increase(tempodb_retention_duration_seconds_count{job="tempo"}[2h]) == 0)
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: tempo}
+        annotations:
+          summary: 'Tempo retention has not run for two hours'
+          description: 'Inspect hourly retention jobs in the backend scheduler and worker.'
       - alert: ThanosStoreSyncFailures
         expr: |
           increase(thanos_blocks_meta_sync_failures_total{job="thanos-storegateway"}[10m]) > 0
