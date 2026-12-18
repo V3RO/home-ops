@@ -39,10 +39,11 @@ Adding a new injection namespace requires all of:
 ## Dry-run preview
 
 To preview what the webhook would inject without persisting anything, pipe an
-ephemeral Pod manifest through server-side dry-run:
+Pod manifest through server-side dry-run. Set a restricted security context
+on the application: the injected init container inherits its settings.
 
 ```bash
-kubectl create --dry-run=server -f - -o yaml <<'EOF'
+kubectl --kubeconfig talos/generated/kubeconfig create --dry-run=server -f - -o yaml <<'EOF'
 apiVersion: v1
 kind: Pod
 metadata:
@@ -51,9 +52,18 @@ metadata:
   annotations:
     instrumentation.opentelemetry.io/inject-python: "homelab"
 spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: app
-      image: busybox
+      image: python:3.13-slim
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
       command: ["sleep", "30"]
 EOF
 ```
