@@ -11,6 +11,8 @@ homarr:
     # Kubernetes widgets; RBAC comes from templates/rbac.yaml, not the chart.
     enableKubernetes: true
     extraEnv:
+      - name: OTEL_SERVICE_NAME
+        value: homarr
       - name: TZ
         value: Europe/Vienna
       # Required behind the TLS-terminating gateway for origin checks and
