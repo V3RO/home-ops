@@ -11,7 +11,7 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  path: ./k8s/infra/otel-system/instrumentation
+  path: ./k8s/infra/monitoring/otel-instrumentation
   prune: true
   dependsOn:
     # Instrumentation CRD comes from the operator chart

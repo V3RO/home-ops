@@ -2,7 +2,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: otel-operator-ingress
-  namespace: otel-system
+  namespace: monitoring
 spec:
   podSelector:
     matchLabels:

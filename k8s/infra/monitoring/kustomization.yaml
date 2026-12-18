@@ -7,6 +7,8 @@ resources:
   - ./alloy-agent/ks.yaml
   - ./grafana/ks.yaml
   - ./loki/ks.yaml
+  - ./otel-instrumentation/ks.yaml
+  - ./otel-operator/ks.yaml
   - ./prometheus/ks.yaml
   - ./prometheus-operator/ks.yaml
   - ./prometheus-operator-crds/ks.yaml

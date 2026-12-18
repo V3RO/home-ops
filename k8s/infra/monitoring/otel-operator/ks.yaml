@@ -11,7 +11,7 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  path: ./k8s/infra/otel-system/otel-operator
+  path: ./k8s/infra/monitoring/otel-operator
   prune: true
   dependsOn:
     - name: namespaces

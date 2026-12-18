@@ -27,7 +27,6 @@ resources:
   - ./netbird-router
   - ./node-feature-discovery
   - ./openebs
-  - ./otel-system
   - ./reloader
   - ./tekton-operator
   - ./tekton-pipelines

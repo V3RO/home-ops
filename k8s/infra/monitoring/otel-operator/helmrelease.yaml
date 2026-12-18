@@ -8,14 +8,14 @@ spec:
   timeout: 10m
   chart:
     spec:
-      chart: ./k8s/infra/otel-system/otel-operator
+      chart: ./k8s/infra/monitoring/otel-operator
       sourceRef:
         kind: GitRepository
         name: flux-system
         namespace: flux-system
       reconcileStrategy: Revision
   releaseName: otel-operator
-  targetNamespace: otel-system
+  targetNamespace: monitoring
   install:
     remediation:
       retries: 3
@@ -44,8 +44,10 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: otel-lab
       manager:
+        podLabels:
+          istio.io/dataplane-mode: none
         extraArgs:
-          - --watch-namespace=otel-system,otel-lab
+          - --watch-namespace=otel-lab
           - --enable-go-instrumentation=false
           - --enable-apache-httpd-instrumentation=false
           - --enable-nginx-instrumentation=false
