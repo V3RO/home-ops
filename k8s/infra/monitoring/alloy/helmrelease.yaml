@@ -30,11 +30,11 @@ spec:
     alloy:
       controller:
         type: "deployment"
-        # bbolt requires an exclusive writer, including during upgrades.
+        # Stop the old replica first; bbolt also serializes access during termination.
         replicas: 1
         updateStrategy:
-          type: Recreate
-          rollingUpdate: null
+          type: RollingUpdate
+          rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
         terminationGracePeriodSeconds: 60
         volumes:
           extra:
@@ -93,6 +93,7 @@ spec:
               directory        = "/var/lib/alloy-queue"
               create_directory = false
               fsync            = true
+              timeout          = "60s"
             }
 
             // Tempo traces forwarding (insecure TLS for homelab simplicity)
