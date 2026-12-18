@@ -4,8 +4,9 @@ Official OTel Operator deployed via Flux into `monitoring`. Alloy remains the
 only collector; the operator only mutates opted-in pods so their language SDKs
 auto-instrument and export OTLP to `alloy.monitoring.svc.cluster.local:4318`.
 
-Scope is intentionally narrow: the operator watches `otel-lab` and `mealie`
-only, and the pod mutating webhook selects those two namespaces exclusively. Go
+Scope is intentionally narrow: the operator watches `otel-lab`, `mealie` and
+`homepage` only, and the pod mutating webhook selects those namespaces
+exclusively. Go
 (Beyla-style eBPF), Apache httpd and nginx auto-instrumentation are disabled.
 
 ## Opting in
@@ -32,8 +33,9 @@ Adding a new injection namespace requires all of:
 1. Adding it to `--watch-namespace` in `otel-operator/helmrelease.yaml`.
 2. Adding it to the pod webhook `namespaceSelector` in the same file.
 3. Creating an `Instrumentation` resource in that namespace under
-   `otel-instrumentation/` (the `homelab` Instrumentation exists in `otel-lab`
-   and `mealie` and is referenced by name from the inject annotation).
+   `otel-instrumentation/` (the `homelab` Instrumentation exists in `otel-lab`,
+   `mealie` and `homepage` and is referenced by name from the inject
+   annotation).
 
 ## Dry-run preview
 

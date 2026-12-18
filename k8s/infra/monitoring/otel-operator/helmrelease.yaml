@@ -44,12 +44,12 @@ spec:
             matchExpressions:
               - key: kubernetes.io/metadata.name
                 operator: In
-                values: [otel-lab, mealie]
+                values: [otel-lab, mealie, homepage]
       manager:
         podLabels:
           istio.io/dataplane-mode: none
         extraArgs:
-          - --watch-namespace=otel-lab,mealie
+          - --watch-namespace=otel-lab,mealie,homepage
           - --enable-go-instrumentation=false
           - --enable-apache-httpd-instrumentation=false
           - --enable-nginx-instrumentation=false
