@@ -9,6 +9,7 @@ Usage: python3 privacy.py /path/to/alloy-linux-amd64
 """
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -56,7 +57,8 @@ def rewrite(config, workdir):
 
 
 def span_fixture(service, ns, trace_id, span_id, extra_resource=None, extra_attrs=None,
-                 name="GET /test?SENSITIVE=1#frag", events=None, status_message=None):
+                 name="GET /test?SENSITIVE=1#frag", events=None, status_message=None,
+                 scope="privacy-test"):
     resource_attrs = [
         {"key": "service.name", "value": {"stringValue": service}},
         {"key": "k8s.namespace.name", "value": {"stringValue": ns}},
@@ -79,7 +81,7 @@ def span_fixture(service, ns, trace_id, span_id, extra_resource=None, extra_attr
     return {
         "resourceSpans": [{
             "resource": {"attributes": resource_attrs},
-            "scopeSpans": [{"scope": {"name": "privacy-test"}, "spans": [span]}],
+            "scopeSpans": [{"scope": {"name": scope}, "spans": [span]}],
         }],
     }
 
@@ -175,6 +177,26 @@ def main():
             ],
         ))
 
+        # Restricted producer with a recognized grpc-style rpc.method:
+        # operation name is derived from the method itself.
+        post_traces(span_fixture(
+            "argocd-controller", "argocd",
+            "cccc11112222333344445555666600cc", "333333333333330c",
+            name="MARKER",
+            extra_attrs=[
+                {"key": "rpc.method", "value": {"stringValue": "repository.RepoServerService/GenerateManifest"}},
+            ],
+        ))
+
+        # Restricted producer under an allowlisted instrumentation scope:
+        # operation name is derived from the scope.
+        post_traces(span_fixture(
+            "grafana", "monitoring",
+            "dddd11112222333344445555666600dd", "444444444444440d",
+            name="MARKER",
+            scope="github.com/grafana/grafana/pkg/api/webassets",
+        ))
+
         # Gateway producer: keep original normalization + URL scrubbing.
         post_traces(span_fixture(
             "internal-gateway.istio-ingress-internal", "istio-ingress-internal",
@@ -185,7 +207,7 @@ def main():
             ],
         ))
 
-        wait_ready(sink_log, "aaaa11112222333344445555666600aa", timeout=20)
+        wait_ready(sink_log, "dddd11112222333344445555666600dd", timeout=20)
         time.sleep(3)
         for p in procs:
             p.terminate()
@@ -208,6 +230,10 @@ def main():
                 failures.append("missing expected content: %s" % want)
         if "service.name: Str(internal-gateway.istio-ingress-internal)" in data:
             failures.append("gateway service.name was not canonicalized")
+        if not re.search(r"Name\s*:\s*repository[.]RepoServerService/GenerateManifest", data):
+            failures.append("RPC operation missing")
+        if not re.search(r"Name\s*:\s*github[.]com/grafana/grafana/pkg/api/webassets", data):
+            failures.append("scope-derived operation missing")
 
         if failures:
             print("FAIL")

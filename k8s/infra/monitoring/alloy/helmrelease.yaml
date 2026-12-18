@@ -168,6 +168,8 @@ spec:
                   `keep_keys(attributes, ["http.request.method", "http.method", "http.status_code", "http.response.status_code", "http.route", "rpc.system", "rpc.service", "rpc.method", "db.system", "db.system.name", "db.operation", "db.operation.name", "error.type"])`,
                   `delete_key(attributes, "http.route") where attributes["http.route"] != nil and (not IsString(attributes["http.route"]) or IsMatch(attributes["http.route"], "[?#]"))`,
                   `set(name, "operation")`,
+                  `set(name, instrumentation_scope.name) where IsString(instrumentation_scope.name) and IsMatch(instrumentation_scope.name, "^(github[.]com/grafana/grafana/pkg/[a-zA-Z0-9_./-]+|component-main)$")`,
+                  `set(name, attributes["rpc.method"]) where IsString(attributes["rpc.method"]) and IsMatch(attributes["rpc.method"], "^[a-zA-Z0-9_.]+/[a-zA-Z0-9_]+$")`,
                   `set(name, Concat([attributes["rpc.service"], attributes["rpc.method"]], "/")) where IsString(attributes["rpc.service"]) and IsString(attributes["rpc.method"])`,
                   `set(name, attributes["http.route"]) where IsString(attributes["http.route"])`,
                   `set(name, attributes["db.operation.name"]) where IsString(attributes["db.operation.name"])`,
