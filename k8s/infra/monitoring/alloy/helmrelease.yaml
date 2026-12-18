@@ -135,6 +135,7 @@ spec:
               trace_statements {
                 context = "resource"
                 statements = [
+                  `keep_keys(attributes, ["service.name", "service.namespace", "service.version", "k8s.cluster.name", "k8s.namespace.name", "k8s.deployment.name", "k8s.pod.name", "k8s.node.name", "k8s.container.name", "deployment.environment.name", "telemetry.sdk.language", "telemetry.sdk.name", "telemetry.sdk.version"])`,
                   `set(attributes["k8s.cluster.name"], "homelab") where attributes["k8s.cluster.name"] == nil`,
                   `set(attributes["deployment.environment.name"], "homelab") where attributes["deployment.environment.name"] == nil`,
                   `set(attributes["service.name"], "internal-gateway") where attributes["service.name"] == "internal-gateway.istio-ingress-internal" and attributes["k8s.namespace.name"] == "istio-ingress-internal"`,
@@ -152,6 +153,38 @@ spec:
                   `replace_pattern(attributes["url.original"], "[?#].*", "") where IsString(attributes["url.original"])`,
                   `replace_pattern(attributes["url.path"], "[?#].*", "") where IsString(attributes["url.path"])`,
                   `delete_matching_keys(attributes, "(?i)^(url[.](query|fragment)|http[.](request|response)[.]header[.](authorization|proxy[-_]authorization|cookie|set[-_]cookie))$")`,
+                  `delete_matching_keys(attributes, "(?i)^(db[.](statement|query([.].*)?|connection_string|user)|user[.].*|enduser[.].*|session[.].*|baggage[.].*|http[.](request|response)[.](body|header)([.].*)?|exception[.](message|stacktrace))$")`,
+                  `set(status.message, "")`,
+                ]
+              }
+              // Native software can put queries, identities and payloads in arbitrary fields.
+              // Preserve gateway and reference operations, but restrict new producers before disk.
+              trace_statements {
+                context = "span"
+                conditions = [
+                  `not IsMatch(resource.attributes["service.name"], "^(internal-gateway|kgateway-external|otel-frontend|otel-backend)$")`,
+                ]
+                statements = [
+                  `keep_keys(attributes, ["http.request.method", "http.method", "http.status_code", "http.response.status_code", "http.route", "rpc.system", "rpc.service", "rpc.method", "db.system", "db.system.name", "db.operation", "db.operation.name", "error.type"])`,
+                  `delete_key(attributes, "http.route") where attributes["http.route"] != nil and (not IsString(attributes["http.route"]) or IsMatch(attributes["http.route"], "[?#]"))`,
+                  `set(name, "operation")`,
+                  `set(name, Concat([attributes["rpc.service"], attributes["rpc.method"]], "/")) where IsString(attributes["rpc.service"]) and IsString(attributes["rpc.method"])`,
+                  `set(name, attributes["http.route"]) where IsString(attributes["http.route"])`,
+                  `set(name, attributes["db.operation.name"]) where IsString(attributes["db.operation.name"])`,
+                ]
+              }
+              trace_statements {
+                context = "spanevent"
+                statements = [
+                  `keep_keys(attributes, ["exception.type", "exception.escaped"])`,
+                  `set(name, "event") where name != "exception"`,
+                ]
+              }
+              // Instrumentation scope is another arbitrary key/value surface.
+              trace_statements {
+                context = "scope"
+                statements = [
+                  `delete_matching_keys(attributes, ".*")`,
                 ]
               }
               output {

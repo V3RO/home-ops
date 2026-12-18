@@ -58,8 +58,7 @@ kiali-server:
       use_grpc: false
       tempo_config:
         org_id: "1"
-        # TODO: Update with actual Grafana Tempo datasource UID
-        datasource_uid: ""
+        datasource_uid: "P214B5B846CF3925F"
         url_format: grafana
 
     istio:
