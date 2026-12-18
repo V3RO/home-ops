@@ -229,6 +229,39 @@ def main():
             scope="opentelemetry.instrumentation.fastapi",
         ))
 
+        # Homepage request: a next.js SERVER span nested under the
+        # instrumentation-http SERVER span is demoted to INTERNAL so RED
+        # metrics only count the outer request.
+        post_traces({
+            "resourceSpans": [{
+                "resource": {"attributes": [
+                    {"key": "service.name", "value": {"stringValue": "homepage"}},
+                    {"key": "k8s.namespace.name", "value": {"stringValue": "homepage"}},
+                ]},
+                "scopeSpans": [
+                    {"scope": {"name": "@opentelemetry/instrumentation-http"},
+                     "spans": [{
+                         "traceId": "ffff11112222333344445555666600ff",
+                         "spanId": "666666666666660a",
+                         "name": "MARKER",
+                         "kind": 2,
+                         "startTimeUnixNano": "1700000000000000000",
+                         "endTimeUnixNano": "1700000001000000000",
+                     }]},
+                    {"scope": {"name": "next.js"},
+                     "spans": [{
+                         "traceId": "ffff11112222333344445555666600ff",
+                         "spanId": "666666666666660b",
+                         "parentSpanId": "666666666666660a",
+                         "name": "MARKER",
+                         "kind": 2,
+                         "startTimeUnixNano": "1700000000200000000",
+                         "endTimeUnixNano": "1700000000800000000",
+                     }]},
+                ],
+            }],
+        })
+
         # Gateway producer: keep original normalization + URL scrubbing.
         post_traces(span_fixture(
             "internal-gateway.istio-ingress-internal", "istio-ingress-internal",
@@ -239,7 +272,7 @@ def main():
             ],
         ))
 
-        wait_ready(sink_log, "eeee33333333333344445555666600ee", timeout=20)
+        wait_ready(sink_log, "ffff11112222333344445555666600ff", timeout=20)
         time.sleep(3)
         for p in procs:
             p.terminate()
@@ -274,6 +307,10 @@ def main():
             failures.append("route-derived operation missing")
         if not re.search(r"Name\s*:\s*ASGI send", data):
             failures.append("ASGI operation missing")
+        for span_id, kind in (("666666666666660a", "Server"), ("666666666666660b", "Internal")):
+            match = re.search(r"\\n\s*ID\s+:\s*%s.*?Kind\s+:\s*(\w+)" % span_id, data, re.S)
+            if not match or match.group(1) != kind:
+                failures.append("span %s not exported as %s" % (span_id, kind))
 
         if failures:
             print("FAIL")

@@ -173,6 +173,8 @@ spec:
                   `set(attributes["peer.service"], "mealie-postgres") where resource.attributes["service.name"] == "mealie" and (attributes["db.system"] == "postgresql" or attributes["db.system.name"] == "postgresql")`,
                   `set(cache["asgi"], "ASGI send") where instrumentation_scope.name == "opentelemetry.instrumentation.fastapi" and IsMatch(name, " http send$")`,
                   `set(cache["asgi"], "ASGI receive") where instrumentation_scope.name == "opentelemetry.instrumentation.fastapi" and IsMatch(name, " http receive$")`,
+                  // Node HTTP owns the request; nested Next.js spans must not inflate RED metrics.
+                  `set(kind, SPAN_KIND_INTERNAL) where resource.attributes["service.name"] == "homepage" and instrumentation_scope.name == "next.js" and kind == SPAN_KIND_SERVER and parent_span_id != SpanID(0x0000000000000000)`,
                   `set(name, "operation")`,
                   `set(name, "internal") where kind == SPAN_KIND_INTERNAL`,
                   `set(name, cache["asgi"]) where IsString(cache["asgi"])`,
