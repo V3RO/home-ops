@@ -30,7 +30,23 @@ spec:
     alloy:
       controller:
         type: "deployment"
+        # bbolt requires an exclusive writer, including during upgrades.
+        replicas: 1
+        updateStrategy:
+          type: Recreate
+        terminationGracePeriodSeconds: 60
+        volumes:
+          extra:
+            - name: trace-queue
+              persistentVolumeClaim:
+                claimName: alloy-trace-queue
       alloy:
+        # otelcol.storage.file is public preview in Alloy 1.23.
+        stabilityLevel: public-preview
+        mounts:
+          extra:
+            - name: trace-queue
+              mountPath: /var/lib/alloy-queue
         extraPorts:
           - name: grpc-otlp
             port: 4317
@@ -71,8 +87,38 @@ spec:
               }
             }
 
+            // Do not fall back to ephemeral storage if the volume isn't mounted.
+            otelcol.storage.file "trace_queue" {
+              directory        = "/var/lib/alloy-queue"
+              create_directory = false
+              fsync            = true
+            }
+
             // Tempo traces forwarding (insecure TLS for homelab simplicity)
             otelcol.exporter.otlp "default" {
+              timeout = "10s"
+              retry_on_failure {
+                enabled          = true
+                initial_interval = "2s"
+                max_interval     = "30s"
+                max_elapsed_time = "0s"
+              }
+              // Persist sanitized requests before batching. Limit serialized payload
+              // to 256 MiB, leaving headroom for bbolt and filesystem overhead.
+              sending_queue {
+                enabled           = true
+                storage           = otelcol.storage.file.trace_queue.handler
+                sizer             = "bytes"
+                queue_size        = 268435456
+                num_consumers     = 2
+                block_on_overflow = false
+                batch {
+                  sizer         = "bytes"
+                  min_size      = 65536
+                  max_size      = 524288
+                  flush_timeout = "1s"
+                }
+              }
               client {
                 endpoint = "tempo.monitoring.svc.cluster.local:4317"
                 tls {
@@ -121,6 +167,18 @@ spec:
                 endpoint = "0.0.0.0:4318"
               }
 
+              output {
+                traces  = [otelcol.processor.memory_limiter.gateway.input]
+                logs    = [otelcol.processor.memory_limiter.gateway.input]
+                metrics = [otelcol.processor.memory_limiter.gateway.input]
+              }
+            }
+
+            // Reject before the queue grows unbounded inside the 2Gi pod limit.
+            otelcol.processor.memory_limiter "gateway" {
+              check_interval = "1s"
+              limit          = "1536MiB"
+              spike_limit    = "384MiB"
               output {
                 traces  = [otelcol.processor.transform.trace_identity.input]
                 logs    = [otelcol.processor.batch.default.input]

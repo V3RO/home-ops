@@ -154,6 +154,30 @@ groups:
         annotations:
           summary: 'Alloy {{ $labels.data_type }} queue over 80% on {{ $labels.pod }}'
           description: 'Check downstream receivers and consider scaling Alloy or reducing ingest.'
+      - alert: AlloyTraceQueueUnavailable
+        expr: |
+          (up{job="alloy",pod!~"alloy-agent-.+"} == 1) unless on(instance) (otelcol_exporter_queue_capacity{job="alloy",data_type="traces",component_id="otelcol.exporter.otlp.default"} > 0)
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy trace queue metrics missing on {{ $labels.pod }}'
+          description: 'Check the OTLP exporter and file storage component after upgrades.'
+      - alert: AlloyTraceQueueDiskHigh
+        expr: |
+          max(kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim="alloy-trace-queue"} / kubelet_volume_stats_capacity_bytes{namespace="monitoring",persistentvolumeclaim="alloy-trace-queue"}) > 0.75
+        for: 10m
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy trace queue volume over 75% used'
+          description: 'Check Tempo connectivity, pending exports and bbolt disk usage before expanding the PVC.'
+      - alert: AlloyTraceQueueEnqueueFailed
+        expr: |
+          sum by(pod) (increase(otelcol_exporter_enqueue_failed_spans_total{job="alloy"}[10m])) > 0
+        for: 0s
+        labels: {severity: warning, component: monitoring, service: alloy}
+        annotations:
+          summary: 'Alloy could not enqueue spans on {{ $labels.pod }}'
+          description: 'Check queue capacity and Longhorn write errors. Upstream retries may be needed.'
       - alert: AlloyReceiverFailedSpans
         expr: |
           sum by(pod) (increase(otelcol_receiver_failed_spans_total{job="alloy"}[10m])) > 0
