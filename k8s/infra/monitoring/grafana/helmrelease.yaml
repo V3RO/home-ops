@@ -63,6 +63,15 @@ spec:
             key: password
 
       grafana.ini:
+        tracing.opentelemetry:
+          sampler_type: probabilistic
+          sampler_param: 0.1
+          filter_operational_endpoints: true
+          custom_attributes: "service.namespace:monitoring,k8s.namespace.name:monitoring,k8s.deployment.name:grafana"
+        tracing.opentelemetry.otlp:
+          address: alloy.monitoring.svc.cluster.local:4317
+          propagation: w3c
+          insecure: true
         database:
           type: postgres
           host: ${GF_DATABASE_HOST}:5432
