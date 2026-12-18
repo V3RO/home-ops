@@ -172,6 +172,8 @@ spec:
       - name: securo
       - name: papra
       - name: homarr
+        annotations:
+          instrumentation.opentelemetry.io/inject-nodejs: homarr
       - name: coder
         labels:
           istio.io/dataplane-mode: none
