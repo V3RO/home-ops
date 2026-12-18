@@ -41,13 +41,15 @@ spec:
         pods:
           failurePolicy: Ignore
           namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: otel-lab
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [otel-lab, mealie]
       manager:
         podLabels:
           istio.io/dataplane-mode: none
         extraArgs:
-          - --watch-namespace=otel-lab
+          - --watch-namespace=otel-lab,mealie
           - --enable-go-instrumentation=false
           - --enable-apache-httpd-instrumentation=false
           - --enable-nginx-instrumentation=false
