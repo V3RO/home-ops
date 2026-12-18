@@ -43,8 +43,8 @@ frontend:
     seccompProfile: {type: RuntimeDefault}
 backend:
   fullnameOverride: otel-backend
-  # Only the backend logs requests: the frontend sends a fixed URL, not client query strings.
-  logLevel: debug
+  # Debug logs include echo bodies. Use the gateway's allowlisted access log instead.
+  logLevel: info
   service: *service
   otel: *otel
   extraEnvs: *env
