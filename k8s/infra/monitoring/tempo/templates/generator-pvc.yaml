@@ -1,0 +1,18 @@
+{{- /* WaitForFirstConsumer: Flux can package the chart before applying the new release values. */ -}}
+{{- range .Values.tempo.extraVolumes }}
+{{- if and .persistentVolumeClaim (eq .persistentVolumeClaim.claimName "tempo-generator-wal") }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tempo-generator-wal
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 2Gi
+{{- end }}
+{{- end }}

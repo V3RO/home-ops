@@ -47,6 +47,46 @@ spec:
         # 7d trace retention, applied by the compactor against S3
         retention: 168h
 
+        overrides:
+          defaults:
+            metrics_generator:
+              processors: [service-graphs, span-metrics]
+              max_active_series: 5000
+              generate_native_histograms: classic
+              trace_id_label_name: traceID
+
+        metricsGenerator:
+          enabled: true
+          registry:
+            collection_interval: 15s
+            stale_duration: 15m
+            external_labels:
+              source: tempo
+          processor:
+            service_graphs:
+              wait: 15s
+              max_items: 2000
+              workers: 2
+              # Do not infer virtual services from arbitrary client hostnames.
+              peer_attributes: []
+              histogram_buckets: &buckets [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+            span_metrics:
+              # Raw operation names can contain request paths. Keep per-service RED only.
+              intrinsic_dimensions:
+                service: true
+                span_name: false
+                span_kind: true
+                status_code: true
+                status_message: false
+              enable_instance_label: false
+              enable_target_info: false
+              histogram_buckets: *buckets
+          storage:
+            path: /var/tempo-generator/wal
+            remote_write:
+              - url: http://prometheus-server.monitoring.svc.cluster.local/api/v1/write
+                send_exemplars: true
+
         storage:
           trace:
             backend: s3
@@ -71,9 +111,14 @@ spec:
         extraVolumeMounts:
           - name: storage
             mountPath: /var/tempo
+          - name: generator-wal
+            mountPath: /var/tempo-generator
 
       extraVolumes:
         - name: storage
           persistentVolumeClaim:
             claimName: tempo-storage
+        - name: generator-wal
+          persistentVolumeClaim:
+            claimName: tempo-generator-wal
 
