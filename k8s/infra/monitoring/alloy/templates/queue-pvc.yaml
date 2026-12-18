@@ -1,8 +1,11 @@
+{{- /* WaitForFirstConsumer: Flux can package the chart before applying the new release values. */ -}}
+{{- range .Values.alloy.controller.volumes.extra }}
+{{- if and .persistentVolumeClaim (eq .persistentVolumeClaim.claimName "alloy-trace-queue") }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: alloy-trace-queue
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ $.Release.Namespace }}
   annotations:
     helm.sh/resource-policy: keep
 spec:
@@ -11,3 +14,5 @@ spec:
   resources:
     requests:
       storage: 2Gi
+{{- end }}
+{{- end }}
