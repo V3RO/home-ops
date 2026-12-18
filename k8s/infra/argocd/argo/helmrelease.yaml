@@ -31,6 +31,10 @@ spec:
       configs:
         params:
           server.insecure: true
+          otlp.address: alloy.monitoring.svc.cluster.local:4317
+          otlp.insecure: "true"
+          otlp.sample.ratio: "0.1"
+          otlp.attrs: "service.namespace:argocd,k8s.namespace.name:argocd"
           applicationsetcontroller.enable.progressive.syncs: true
         cm:
           url: https://argo.schober.dev
