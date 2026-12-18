@@ -197,6 +197,24 @@ spec:
 
             loki.process "pod_logs" {
               stage.cri {}
+              // Keep request identifiers searchable without creating a stream per request.
+              stage.match {
+                selector = `{namespace=~"istio-ingress-internal|kgateway-external", container="kgateway-proxy", stream="stdout"} |= "gateway_access"`
+                stage.json {
+                  expressions = {
+                    trace_id         = "trace_id",
+                    span_id          = "span_id",
+                    upstream_cluster = "upstream_cluster",
+                  }
+                }
+                stage.structured_metadata {
+                  values = {
+                    trace_id         = "",
+                    span_id          = "",
+                    upstream_cluster = "",
+                  }
+                }
+              }
               stage.label_drop {
                 values = ["filename"]
               }
