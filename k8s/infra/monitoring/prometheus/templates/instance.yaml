@@ -9,6 +9,8 @@ spec:
   replicas: 1
   serviceAccountName: prometheus-server
   enableRemoteWriteReceiver: true
+  enableFeatures: [exemplar-storage]
+  exemplars: {maxSize: 100000}
   scrapeInterval: 1m
   evaluationInterval: 1m
   retention: 3d
