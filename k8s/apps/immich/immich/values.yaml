@@ -51,6 +51,18 @@ immich:
           main:
             env:
               NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
+              # Immich initializes its existing NodeSDK only with a telemetry group enabled.
+              # Use its API instrumentation without a second SDK or ServiceMonitor.
+              IMMICH_TELEMETRY_INCLUDE: api
+              OTEL_TRACES_EXPORTER: otlp
+              OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://alloy.monitoring.svc.cluster.local:4318/v1/traces
+              OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: http/protobuf
+              OTEL_TRACES_SAMPLER: parentbased_traceidratio
+              OTEL_TRACES_SAMPLER_ARG: "0.1"
+              OTEL_PROPAGATORS: tracecontext
+              OTEL_LOGS_EXPORTER: none
+              OTEL_METRICS_EXPORTER: none
+              OTEL_RESOURCE_ATTRIBUTES: service.namespace=immich,k8s.namespace.name=immich,k8s.deployment.name=immich-server
             resources:
               requests:
                 cpu: 500m
