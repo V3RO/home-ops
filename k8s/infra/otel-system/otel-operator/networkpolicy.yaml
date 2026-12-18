@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: otel-operator-ingress
+  namespace: otel-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: otel-operator
+  policyTypes: [Ingress]
+  ingress:
+    # Admission requests and health probes.
+    - ports:
+        - {port: 9443, protocol: TCP}
+        - {port: 8081, protocol: TCP}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              prometheus: homelab
+      ports:
+        - {port: 8443, protocol: TCP}

@@ -1,0 +1,62 @@
+# OpenTelemetry Operator
+
+Official OTel Operator deployed via Flux. Alloy remains the only collector;
+the operator only mutates opted-in pods so their language SDKs auto-instrument
+and export OTLP to `alloy.monitoring.svc.cluster.local:4318`.
+
+Scope is intentionally narrow: the operator watches `otel-system` and
+`otel-lab` only, and the pod mutating webhook selects the `otel-lab` namespace
+exclusively. Go (Beyla-style eBPF), Apache httpd and nginx auto-instrumentation
+are disabled.
+
+## Opting in
+
+Injection is opt-in per workload via pod-template annotation in `otel-lab`
+only. Example for a Python service:
+
+```yaml
+spec:
+  template:
+    metadata:
+      annotations:
+        instrumentation.opentelemetry.io/inject-python: "homelab"
+```
+
+Do not set inject annotations on workloads that already use a native OTel SDK
+(the otel-lab Podinfo reference services included) — native SDK configuration
+is preferred over injection.
+
+## Extending to another namespace
+
+Adding a new injection namespace requires all of:
+
+1. Adding it to `--watch-namespace` in `otel-operator/helmrelease.yaml`.
+2. Adding it to the pod webhook `namespaceSelector` in the same file.
+3. Creating an `Instrumentation` resource in that namespace under
+   `instrumentation/` (the `homelab` Instrumentation lives in `otel-lab` and is
+   referenced by name from the inject annotation).
+
+## Dry-run preview
+
+To preview what the webhook would inject without persisting anything, pipe an
+ephemeral Pod manifest through server-side dry-run:
+
+```bash
+kubectl create --dry-run=server -f - -o yaml <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: otel-dryrun
+  namespace: otel-lab
+  annotations:
+    instrumentation.opentelemetry.io/inject-python: "homelab"
+spec:
+  containers:
+    - name: app
+      image: busybox
+      command: ["sleep", "30"]
+EOF
+```
+
+The returned object shows the injected init container and SDK env vars; the
+pod is never persisted.

@@ -357,3 +357,48 @@ tests:
             exp_annotations:
               summary: 'Tempo scheduler failed to persist work'
               description: 'Check backend scheduler logs and object storage write access.'
+
+  # Operator availability: both replicas down trips the 5m gate; the alert
+  # clears as soon as one replica reports up again.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="otel-operator",instance="op-a"}'
+        values: '0x8 1x12'
+      - series: 'up{job="otel-operator",instance="op-b"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: OpenTelemetryOperatorUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: OpenTelemetryOperatorUnavailable
+              severity: warning
+              component: monitoring
+              service: otel-operator
+            exp_annotations:
+              summary: 'OpenTelemetry Operator is unavailable'
+              description: 'Pod injection fails open. Check operator replicas and the webhook certificate before restarting opted-in workloads.'
+      - eval_time: 9m
+        alertname: OpenTelemetryOperatorUnavailable
+        exp_alerts: []
+
+  # Pod webhook: successful admissions never alert; rising 5xx responses trip
+  # the 5m gate and fire once pending time elapses.
+  - interval: 1m
+    input_series:
+      - series: 'controller_runtime_webhook_requests_total{job="otel-operator",webhook="/mutate-v1-pod",code="200"}'
+        values: '0+5x20'
+      - series: 'controller_runtime_webhook_requests_total{job="otel-operator",webhook="/mutate-v1-pod",code="500"}'
+        values: '0x1 1x19'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: OpenTelemetryInjectionErrors
+        exp_alerts:
+          - exp_labels:
+              alertname: OpenTelemetryInjectionErrors
+              severity: warning
+              component: monitoring
+              service: otel-operator
+            exp_annotations:
+              summary: 'OpenTelemetry pod admission errors'
+              description: 'Inspect the pod webhook and Instrumentation configuration in otel-lab.'

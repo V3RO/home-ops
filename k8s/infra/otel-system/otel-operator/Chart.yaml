@@ -1,0 +1,9 @@
+apiVersion: v2
+name: otel-operator
+version: 0.1.0
+description: "OpenTelemetry Operator deployment"
+type: application
+dependencies:
+  - name: opentelemetry-operator
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    version: 0.132.0

@@ -1,0 +1,20 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: otel-instrumentation
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./k8s/infra/otel-system/instrumentation
+  prune: true
+  dependsOn:
+    # Instrumentation CRD comes from the operator chart
+    - name: otel-operator
+    # exported traces ship to the Alloy OTLP receiver
+    - name: alloy

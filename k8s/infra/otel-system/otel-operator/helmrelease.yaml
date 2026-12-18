@@ -1,0 +1,75 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-operator
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 10m
+  chart:
+    spec:
+      chart: ./k8s/infra/otel-system/otel-operator
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: otel-operator
+  targetNamespace: otel-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    opentelemetry-operator:
+      fullnameOverride: otel-operator
+      replicaCount: 2
+      pdb:
+        create: true
+      crds:
+        annotations:
+          helm.sh/resource-policy: keep
+      admissionWebhooks:
+        timeoutSeconds: 5
+        certManager:
+          enabled: true
+        autoGenerateCert:
+          enabled: false
+        pods:
+          failurePolicy: Ignore
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: otel-lab
+      manager:
+        extraArgs:
+          - --watch-namespace=otel-system,otel-lab
+          - --enable-go-instrumentation=false
+          - --enable-apache-httpd-instrumentation=false
+          - --enable-nginx-instrumentation=false
+        resources:
+          requests: {cpu: 25m, memory: 96Mi}
+          limits: {memory: 384Mi}
+        # The metrics listener is private to Prometheus via the ingress policy below.
+        metrics:
+          secure: false
+        serviceMonitor:
+          enabled: true
+          extraLabels:
+            monitoring.schober.dev/instance: homelab
+          metricsEndpoints:
+            - port: metrics
+              scheme: http
+              interval: 30s
+          relabelings:
+            - targetLabel: job
+              replacement: otel-operator
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/instance: otel-operator

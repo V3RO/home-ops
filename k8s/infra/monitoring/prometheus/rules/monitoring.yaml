@@ -2,6 +2,22 @@ groups:
   - name: monitoring.alerts
     interval: 1m
     rules:
+      - alert: OpenTelemetryOperatorUnavailable
+        expr: |
+          (sum(up{job="otel-operator"}) or vector(0)) == 0
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: otel-operator}
+        annotations:
+          summary: 'OpenTelemetry Operator is unavailable'
+          description: 'Pod injection fails open. Check operator replicas and the webhook certificate before restarting opted-in workloads.'
+      - alert: OpenTelemetryInjectionErrors
+        expr: |
+          sum(increase(controller_runtime_webhook_requests_total{job="otel-operator",webhook="/mutate-v1-pod",code=~"[45].."}[10m])) > 0
+        for: 5m
+        labels: {severity: warning, component: monitoring, service: otel-operator}
+        annotations:
+          summary: 'OpenTelemetry pod admission errors'
+          description: 'Inspect the pod webhook and Instrumentation configuration in otel-lab.'
       - alert: KubeStateMetricsUnavailable
         expr: |
           (sum(up{job="kube-state-metrics"}) or vector(0)) == 0
