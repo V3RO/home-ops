@@ -6,4 +6,4 @@ type: application
 dependencies:
   - name: alloy
     repository: https://grafana.github.io/helm-charts
-    version: 0.12.6
+    version: 1.17.0
