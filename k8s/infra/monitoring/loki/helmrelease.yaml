@@ -28,8 +28,8 @@ spec:
       namespace: flux-system
   values:
     loki:
-      # Use single binary deployment mode (non-HA)
-      deploymentMode: SingleBinary
+      # Use monolithic deployment mode (non-HA)
+      deploymentMode: Monolithic
 
       loki:
         # Disable auth for homelab simplicity
@@ -116,18 +116,14 @@ spec:
             memory: 2Gi
         persistence:
           enabled: false
+          dataVolumeParameters:
+            persistentVolumeClaim:
+              claimName: loki-storage
         extraArgs:
           - -config.expand-env=true
         extraEnvFrom:
           - secretRef:
               name: loki-s3
-        extraVolumes:
-          - name: storage
-            persistentVolumeClaim:
-              claimName: loki-storage
-        extraVolumeMounts:
-          - name: storage
-            mountPath: /var/loki
 
       # Disable all caches to save memory
       chunksCache:
