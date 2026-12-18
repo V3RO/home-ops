@@ -229,38 +229,54 @@ def main():
             scope="opentelemetry.instrumentation.fastapi",
         ))
 
-        # Homepage request: a next.js SERVER span nested under the
+        # Node SSR apps: a next.js SERVER span nested under the
         # instrumentation-http SERVER span is demoted to INTERNAL so RED
         # metrics only count the outer request.
-        post_traces({
-            "resourceSpans": [{
-                "resource": {"attributes": [
-                    {"key": "service.name", "value": {"stringValue": "homepage"}},
-                    {"key": "k8s.namespace.name", "value": {"stringValue": "homepage"}},
-                ]},
-                "scopeSpans": [
-                    {"scope": {"name": "@opentelemetry/instrumentation-http"},
-                     "spans": [{
-                         "traceId": "ffff11112222333344445555666600ff",
-                         "spanId": "666666666666660a",
-                         "name": "MARKER",
-                         "kind": 2,
-                         "startTimeUnixNano": "1700000000000000000",
-                         "endTimeUnixNano": "1700000001000000000",
-                     }]},
-                    {"scope": {"name": "next.js"},
-                     "spans": [{
-                         "traceId": "ffff11112222333344445555666600ff",
-                         "spanId": "666666666666660b",
-                         "parentSpanId": "666666666666660a",
-                         "name": "MARKER",
-                         "kind": 2,
-                         "startTimeUnixNano": "1700000000200000000",
-                         "endTimeUnixNano": "1700000000800000000",
-                     }]},
-                ],
-            }],
-        })
+        for prefix, service in (("6", "homepage"), ("7", "seerr"), ("8", "homarr")):
+            trace_id = prefix + "fff11112222333344445555666600ff"
+            outer_id = prefix + "66666666666660a"
+            inner_id = prefix + "66666666666660b"
+            post_traces({
+                "resourceSpans": [{
+                    "resource": {"attributes": [
+                        {"key": "service.name", "value": {"stringValue": service}},
+                        {"key": "k8s.namespace.name", "value": {"stringValue": service}},
+                    ]},
+                    "scopeSpans": [
+                        {"scope": {"name": "@opentelemetry/instrumentation-http"},
+                         "spans": [{
+                             "traceId": trace_id,
+                             "spanId": outer_id,
+                             "name": "MARKER",
+                             "kind": 2,
+                             "startTimeUnixNano": "1700000000000000000",
+                             "endTimeUnixNano": "1700000001000000000",
+                         }]},
+                        {"scope": {"name": "next.js"},
+                         "spans": [{
+                             "traceId": trace_id,
+                             "spanId": inner_id,
+                             "parentSpanId": outer_id,
+                             "name": "MARKER",
+                             "kind": 2,
+                             "startTimeUnixNano": "1700000000200000000",
+                             "endTimeUnixNano": "1700000000800000000",
+                         }]},
+                    ],
+                }],
+            })
+
+        # Modern semconv: homarr postgres client span uses db.system.name.
+        post_traces(span_fixture(
+            "homarr", "homarr",
+            "99991111222233334444555566660099", "9999999999999909",
+            name="MARKER",
+            extra_attrs=[
+                {"key": "db.system.name", "value": {"stringValue": "postgresql"}},
+                {"key": "db.operation.name", "value": {"stringValue": "SELECT"}},
+                {"key": "peer.service", "value": {"stringValue": "MARKER"}},
+            ],
+        ))
 
         # Gateway producer: keep original normalization + URL scrubbing.
         post_traces(span_fixture(
@@ -272,7 +288,7 @@ def main():
             ],
         ))
 
-        wait_ready(sink_log, "ffff11112222333344445555666600ff", timeout=20)
+        wait_ready(sink_log, "bbbb11112222333344445555666600bb", timeout=20)
         time.sleep(3)
         for p in procs:
             p.terminate()
@@ -283,7 +299,7 @@ def main():
         failures = []
 
         for marker in ("MARKER", "MARKERX", "MARKERBODY", "MARKERSTATUS", "MARKERGW",
-                       "SENSITIVE", "admin@", "SELECT", "Bearer"):
+                       "SENSITIVE", "admin@", "SELECT *", "Bearer"):
             if marker in data:
                 failures.append("marker leaked: %s" % marker)
         for want in ("aaaa11112222333344445555666600aa", "bbbb11112222333344445555666600bb",
@@ -307,10 +323,14 @@ def main():
             failures.append("route-derived operation missing")
         if not re.search(r"Name\s*:\s*ASGI send", data):
             failures.append("ASGI operation missing")
-        for span_id, kind in (("666666666666660a", "Server"), ("666666666666660b", "Internal")):
-            match = re.search(r"\\n\s*ID\s+:\s*%s.*?Kind\s+:\s*(\w+)" % span_id, data, re.S)
-            if not match or match.group(1) != kind:
-                failures.append("span %s not exported as %s" % (span_id, kind))
+        if "peer.service: Str(homarr-postgres)" not in data:
+            failures.append("homarr peer.service missing")
+        for prefix in "678":
+            for span_id, kind in ((prefix + "66666666666660a", "Server"),
+                                  (prefix + "66666666666660b", "Internal")):
+                match = re.search(r"\\n\s*ID\s+:\s*%s.*?Kind\s+:\s*(\w+)" % span_id, data, re.S)
+                if not match or match.group(1) != kind:
+                    failures.append("span %s not exported as %s" % (span_id, kind))
 
         if failures:
             print("FAIL")
