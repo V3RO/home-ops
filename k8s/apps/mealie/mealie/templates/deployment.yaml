@@ -24,11 +24,19 @@ metadata:
     app: {{ $name }}
 spec:
   replicas: {{ default 1 .Values.replicaCount }}
+  # Avoid concurrent writers and cross-node attachment stalls on the RWO data volume.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: {{ $name }}
   template:
     metadata:
+      annotations:
+        instrumentation.opentelemetry.io/inject-python: "homelab"
       labels:
         app: {{ $name }}
     spec:
