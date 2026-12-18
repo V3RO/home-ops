@@ -5,6 +5,8 @@
 # are defined in ../configarr/values.yaml.
 seerr:
   fullnameOverride: seerr
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-nodejs: "seerr"
   service:
     type: ClusterIP
     port: 80
