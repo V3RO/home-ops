@@ -5,20 +5,24 @@ only collector; the operator only mutates opted-in pods so their language SDKs
 auto-instrument and export OTLP to `alloy.monitoring.svc.cluster.local:4318`.
 
 Scope is intentionally narrow: the operator watches `otel-lab`, `mealie`,
-`homepage`, `media` and `homarr` only, and the pod mutating webhook selects
+`homepage`, `media`, `homarr`, `opengym`, `opennutrition`, `papra` and
+`valkey` only, and the pod mutating webhook selects
 those namespaces exclusively. Go
 (Beyla-style eBPF), Apache httpd and nginx auto-instrumentation are disabled.
 
-`media` and `homarr` are shared namespaces (they also run CNPG clusters), so a
-CEL `matchCondition` on the pod webhook narrows admission there further: only
-pods whose `app.kubernetes.io/instance`/`name` label pair identifies the opted
-app are mutated — `seerr` in `media`; `bazarr` and `jellyfin` in `media`
-additionally must run under a serviceAccount matching their app name;
-`homarr` (with serviceAccount `homarr`) in `homarr`. Database pods in those
-namespaces never reach the injector.
+`media`, `homarr` and `valkey` are shared namespaces (they also run CNPG
+clusters or platform services), so a CEL `matchCondition` on the pod webhook
+narrows admission there further: only pods whose labels identify the opted
+app are mutated — `seerr` in `media`; `bazarr`, `jellyfin` and `chaptarr` in
+`media` additionally must run under a serviceAccount matching their app name;
+`homarr` (with serviceAccount `homarr`) in `homarr`; and `valkey-admin`,
+identified by its `app: valkey-admin` pod label, in `valkey`. Database pods in
+those namespaces never reach the injector.
 
-Dedicated `Instrumentation` resources (`seerr`, `homarr`, `bazarr`, `jellyfin`)
-back those apps — shared namespaces do not get the generic `homelab` profile.
+Dedicated `Instrumentation` resources (`seerr`, `homarr`, `bazarr`, `jellyfin`,
+`chaptarr`, `opengym`, `opennutrition`, `papra`, `valkey-admin`) back those
+apps — shared and newly onboarded namespaces do not get the generic `homelab`
+profile.
 
 Per-app notes:
 
@@ -36,6 +40,20 @@ Per-app notes:
   .NET 10 minimum of `autoinstrumentation-dotnet:1.20.0` (verified: the
   profiler refuses to attach and no spans are produced, though the app itself
   keeps running).
+- **opengym / opennutrition / papra / valkey-admin** (`inject-nodejs`):
+  verified in disposable containers — health requests export SERVER spans with
+  propagated `traceparent`. The Node profiles set
+  `OTEL_NODE_DISABLED_INSTRUMENTATIONS=fs,dns,net` to bound span noise. The
+  opengym pod also runs the `web` nginx container, so the workload pins
+  `instrumentation.opentelemetry.io/container-names: opengym` to inject only
+  the API container.
+- **chaptarr** (`inject-dotnet`): Ubuntu/glibc .NET 10 image like jellyfin —
+  verified `/ping` exports with propagated context. Reuses the jellyfin-style
+  profile (`OTEL_DOTNET_AUTO_{METRICS,LOGS}_ENABLED=false`).
+- **immich-server**: pure-ESM `node --input-type=module` entrypoints are not
+  instrumented by `NODE_OPTIONS=--require` alone (verified); a CJS `require`
+  endpoint in the same image exports correctly, so onboarding depends on the
+  real `dist/main.js` being CJS — confirm before annotating.
 
 ## Opting in
 

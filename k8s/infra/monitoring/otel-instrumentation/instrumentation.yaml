@@ -202,3 +202,160 @@ spec:
       value: none
     - name: OTEL_LOGS_EXPORTER
       value: none
+---
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: opengym
+  namespace: opengym
+spec:
+  exporter:
+    endpoint: http://alloy.monitoring.svc.cluster.local:4318
+  propagators: [tracecontext]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "0.1"
+  resource:
+    addK8sUIDAttributes: false
+    resourceAttributes:
+      k8s.cluster.name: homelab
+      deployment.environment.name: homelab
+  env:
+    - name: OTEL_SERVICE_NAME
+      value: opengym
+    - name: OTEL_NODE_DISABLED_INSTRUMENTATIONS
+      value: fs,dns,net
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: http/protobuf
+    - name: OTEL_TRACES_EXPORTER
+      value: otlp
+    - name: OTEL_METRICS_EXPORTER
+      value: none
+    - name: OTEL_LOGS_EXPORTER
+      value: none
+---
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: opennutrition
+  namespace: opennutrition
+spec:
+  exporter:
+    endpoint: http://alloy.monitoring.svc.cluster.local:4318
+  propagators: [tracecontext]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "0.1"
+  resource:
+    addK8sUIDAttributes: false
+    resourceAttributes:
+      k8s.cluster.name: homelab
+      deployment.environment.name: homelab
+  env:
+    - name: OTEL_SERVICE_NAME
+      value: opennutrition
+    - name: OTEL_NODE_DISABLED_INSTRUMENTATIONS
+      value: fs,dns,net
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: http/protobuf
+    - name: OTEL_TRACES_EXPORTER
+      value: otlp
+    - name: OTEL_METRICS_EXPORTER
+      value: none
+    - name: OTEL_LOGS_EXPORTER
+      value: none
+---
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: papra
+  namespace: papra
+spec:
+  exporter:
+    endpoint: http://alloy.monitoring.svc.cluster.local:4318
+  propagators: [tracecontext]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "0.1"
+  resource:
+    addK8sUIDAttributes: false
+    resourceAttributes:
+      k8s.cluster.name: homelab
+      deployment.environment.name: homelab
+  env:
+    - name: OTEL_SERVICE_NAME
+      value: papra
+    - name: OTEL_NODE_DISABLED_INSTRUMENTATIONS
+      value: fs,dns,net
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: http/protobuf
+    - name: OTEL_TRACES_EXPORTER
+      value: otlp
+    - name: OTEL_METRICS_EXPORTER
+      value: none
+    - name: OTEL_LOGS_EXPORTER
+      value: none
+---
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: valkey-admin
+  namespace: valkey
+spec:
+  exporter:
+    endpoint: http://alloy.monitoring.svc.cluster.local:4318
+  propagators: [tracecontext]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "0.1"
+  resource:
+    addK8sUIDAttributes: false
+    resourceAttributes:
+      k8s.cluster.name: homelab
+      deployment.environment.name: homelab
+  env:
+    - name: OTEL_SERVICE_NAME
+      value: valkey-admin
+    - name: OTEL_NODE_DISABLED_INSTRUMENTATIONS
+      value: fs,dns,net
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: http/protobuf
+    - name: OTEL_TRACES_EXPORTER
+      value: otlp
+    - name: OTEL_METRICS_EXPORTER
+      value: none
+    - name: OTEL_LOGS_EXPORTER
+      value: none
+---
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: chaptarr
+  namespace: media
+spec:
+  exporter:
+    endpoint: http://alloy.monitoring.svc.cluster.local:4318
+  propagators: [tracecontext]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "0.1"
+  resource:
+    addK8sUIDAttributes: false
+    resourceAttributes:
+      k8s.cluster.name: homelab
+      deployment.environment.name: homelab
+  env:
+    - name: OTEL_SERVICE_NAME
+      value: chaptarr
+    - name: OTEL_DOTNET_AUTO_METRICS_ENABLED
+      value: "false"
+    - name: OTEL_DOTNET_AUTO_LOGS_ENABLED
+      value: "false"
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: http/protobuf
+    - name: OTEL_TRACES_EXPORTER
+      value: otlp
+    - name: OTEL_METRICS_EXPORTER
+      value: none
+    - name: OTEL_LOGS_EXPORTER
+      value: none
