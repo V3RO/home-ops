@@ -5,24 +5,28 @@ only collector; the operator only mutates opted-in pods so their language SDKs
 auto-instrument and export OTLP to `alloy.monitoring.svc.cluster.local:4318`.
 
 Scope is intentionally narrow: the operator watches `otel-lab`, `mealie`,
-`homepage`, `media`, `homarr`, `opengym`, `opennutrition`, `papra` and
-`valkey` only, and the pod mutating webhook selects
+`homepage`, `media`, `homarr`, `opengym`, `opennutrition`, `papra`, `valkey`,
+`immich` and `securo` only, and the pod mutating webhook selects
 those namespaces exclusively. Go
 (Beyla-style eBPF), Apache httpd and nginx auto-instrumentation are disabled.
 
-`media`, `homarr` and `valkey` are shared namespaces (they also run CNPG
-clusters or platform services), so a CEL `matchCondition` on the pod webhook
-narrows admission there further: only pods whose labels identify the opted
-app are mutated — `seerr` in `media`; `bazarr`, `jellyfin` and `chaptarr` in
-`media` additionally must run under a serviceAccount matching their app name;
-`homarr` (with serviceAccount `homarr`) in `homarr`; and `valkey-admin`,
-identified by its `app: valkey-admin` pod label, in `valkey`. Database pods in
-those namespaces never reach the injector.
+`media`, `homarr`, `valkey`, `immich` and `securo` are shared namespaces (they
+also run CNPG clusters or platform services), so a CEL `matchCondition` on the
+pod webhook narrows admission there further: only pods whose labels identify
+the opted app are mutated — `seerr` in `media`; `bazarr`, `jellyfin` and
+`chaptarr` in `media` additionally must run under a serviceAccount matching
+their app name; `homarr` (with serviceAccount `homarr`) in `homarr`;
+`valkey-admin`, identified by its `app: valkey-admin` pod label, in `valkey`;
+`machine-learning` pods running serviceAccount `immich-machine-learning` in
+`immich` (the ESM API server is never admitted); and `securo` backend pods in
+`securo`, pinned by `app.kubernetes.io/component == backend` plus first
+container name `backend` so worker, beat and frontend pods are skipped.
+Database pods in those namespaces never reach the injector.
 
 Dedicated `Instrumentation` resources (`seerr`, `homarr`, `bazarr`, `jellyfin`,
-`chaptarr`, `opengym`, `opennutrition`, `papra`, `valkey-admin`) back those
-apps — shared and newly onboarded namespaces do not get the generic `homelab`
-profile.
+`chaptarr`, `opengym`, `opennutrition`, `papra`, `valkey-admin`,
+`immich-machine-learning`, `securo-backend`) back those apps — shared and
+newly onboarded namespaces do not get the generic `homelab` profile.
 
 Per-app notes:
 
@@ -50,10 +54,31 @@ Per-app notes:
 - **chaptarr** (`inject-dotnet`): Ubuntu/glibc .NET 10 image like jellyfin —
   verified `/ping` exports with propagated context. Reuses the jellyfin-style
   profile (`OTEL_DOTNET_AUTO_{METRICS,LOGS}_ENABLED=false`).
-- **immich-server**: do NOT onboard — its real entrypoint and API worker are
-  ESM, and pure-ESM `import http` is not instrumented by the operator's
-  `NODE_OPTIONS=--require` injection (verified: no spans; a CJS `require`
-  endpoint in the same image does export). Left disabled.
+- **immich-machine-learning** (`inject-python`): gunicorn/uvicorn FastAPI on
+  glibc — verified `/ping` exports with propagated `traceparent`. Only the
+  ML pod is admitted; **immich-server stays disabled** — its real entrypoint
+  and API worker are ESM, and pure-ESM `import http` is not instrumented by
+  the operator's `NODE_OPTIONS=--require` injection (verified: no spans; a
+  CJS `require` endpoint in the same image does export).
+- **securo-backend** (`inject-python`): uvicorn/FastAPI on glibc py3.14 —
+  the injected SDK and OTLP export verified via an in-image FastAPI probe
+  (the real app needs Postgres at import, so its end-to-end path was not
+  exercised). Opt-in is the `securo` namespace annotation (Homarr pattern —
+  the upstream chart exposes no pod annotations), narrowed by the webhook
+  CEL to backend pods only; `OTEL_SERVICE_NAME=securo-backend` in
+  `backend.extraEnv` doubles as the rollout trigger.
+- **home-assistant**: do NOT onboard — the injected `sitecustomize` imports
+  `httpx` before HA runs `httpx2.alias_httpx()`, which raises and kills the
+  process (verified on 2026.12.2, musl/py3.14; disabling the httpx
+  instrumentor does not help — the import is not from it).
+- **tubehaus**: do NOT onboard — the server is stdlib
+  `http.server`/`ThreadingHTTPServer`, which has no OTel instrumentation.
+- **affine**: not onboarded — it ships its own Zipkin (not OTLP) telemetry
+  path. Alloy currently accepts OTLP, not Zipkin.
+- **minecraft**: not onboarded — raw TCP game protocol has no HTTP tracing
+  coverage. Keep the existing Minecraft metrics exporter.
+
+Coder, Codeg and OpenCode are deliberately excluded from instrumentation.
 
 ## Opting in
 
