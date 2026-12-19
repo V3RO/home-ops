@@ -232,7 +232,7 @@ def main():
         # Node SSR apps: a next.js SERVER span nested under the
         # instrumentation-http SERVER span is demoted to INTERNAL so RED
         # metrics only count the outer request.
-        for prefix, service in (("6", "homepage"), ("7", "seerr"), ("8", "homarr")):
+        for prefix, service in (("5", "opennutrition"), ("6", "homepage"), ("7", "seerr"), ("8", "homarr")):
             trace_id = prefix + "fff11112222333344445555666600ff"
             outer_id = prefix + "66666666666660a"
             inner_id = prefix + "66666666666660b"
@@ -325,7 +325,7 @@ def main():
             failures.append("ASGI operation missing")
         if "peer.service: Str(homarr-postgres)" not in data:
             failures.append("homarr peer.service missing")
-        for prefix in "678":
+        for prefix in "5678":
             for span_id, kind in ((prefix + "66666666666660a", "Server"),
                                   (prefix + "66666666666660b", "Internal")):
                 match = re.search(r"\\n\s*ID\s+:\s*%s.*?Kind\s+:\s*(\w+)" % span_id, data, re.S)

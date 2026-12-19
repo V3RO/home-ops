@@ -50,10 +50,10 @@ Per-app notes:
 - **chaptarr** (`inject-dotnet`): Ubuntu/glibc .NET 10 image like jellyfin —
   verified `/ping` exports with propagated context. Reuses the jellyfin-style
   profile (`OTEL_DOTNET_AUTO_{METRICS,LOGS}_ENABLED=false`).
-- **immich-server**: pure-ESM `node --input-type=module` entrypoints are not
-  instrumented by `NODE_OPTIONS=--require` alone (verified); a CJS `require`
-  endpoint in the same image exports correctly, so onboarding depends on the
-  real `dist/main.js` being CJS — confirm before annotating.
+- **immich-server**: do NOT onboard — its real entrypoint and API worker are
+  ESM, and pure-ESM `import http` is not instrumented by the operator's
+  `NODE_OPTIONS=--require` injection (verified: no spans; a CJS `require`
+  endpoint in the same image does export). Left disabled.
 
 ## Opting in
 

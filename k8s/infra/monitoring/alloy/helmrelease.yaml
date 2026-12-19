@@ -170,11 +170,11 @@ spec:
                   `delete_key(attributes, "db.operation.name") where attributes["db.operation.name"] != nil and not IsMatch(attributes["db.operation.name"], "^(SELECT|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|GET|SET)$")`,
                   `delete_key(attributes, "db.operation") where attributes["db.operation"] != nil and not IsMatch(attributes["db.operation"], "^(SELECT|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|GET|SET)$")`,
                   `set(attributes["db.operation.name"], attributes["db.operation"]) where attributes["db.operation.name"] == nil and IsString(attributes["db.operation"])`,
-                  `set(attributes["peer.service"], Concat([resource.attributes["service.name"], "postgres"], "-")) where IsMatch(resource.attributes["service.name"], "^(mealie|seerr|homarr)$") and (attributes["db.system"] == "postgresql" or attributes["db.system.name"] == "postgresql")`,
+                  `set(attributes["peer.service"], Concat([resource.attributes["service.name"], "postgres"], "-")) where IsMatch(resource.attributes["service.name"], "^(mealie|seerr|homarr|opennutrition|chaptarr)$") and (attributes["db.system"] == "postgresql" or attributes["db.system.name"] == "postgresql")`,
                   `set(cache["asgi"], "ASGI send") where instrumentation_scope.name == "opentelemetry.instrumentation.fastapi" and IsMatch(name, " http send$")`,
                   `set(cache["asgi"], "ASGI receive") where instrumentation_scope.name == "opentelemetry.instrumentation.fastapi" and IsMatch(name, " http receive$")`,
                   // Node HTTP owns the request; nested Next.js spans must not inflate RED metrics.
-                  `set(kind, SPAN_KIND_INTERNAL) where IsMatch(resource.attributes["service.name"], "^(homepage|seerr|homarr)$") and instrumentation_scope.name == "next.js" and kind == SPAN_KIND_SERVER and parent_span_id != SpanID(0x0000000000000000)`,
+                  `set(kind, SPAN_KIND_INTERNAL) where IsMatch(resource.attributes["service.name"], "^(homepage|seerr|homarr|opennutrition)$") and instrumentation_scope.name == "next.js" and kind == SPAN_KIND_SERVER and parent_span_id != SpanID(0x0000000000000000)`,
                   `set(name, "operation")`,
                   `set(name, "internal") where kind == SPAN_KIND_INTERNAL`,
                   `set(name, cache["asgi"]) where IsString(cache["asgi"])`,
