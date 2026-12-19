@@ -19,6 +19,11 @@ home-ops-app-chart:
       protocol: TCP
 
   env:
+    # Expand envFrom at pod startup; the PVC is seeded only on first boot.
+    - name: DYNACONF_SONARR__APIKEY
+      value: "@str $(SONARR_API_KEY)"
+    - name: DYNACONF_RADARR__APIKEY
+      value: "@str $(RADARR_API_KEY)"
     # Make bundled Flask discoverable when the injected SDK initializes.
     - name: PYTHONPATH
       value: /app/bazarr/bin/libs
