@@ -10,6 +10,7 @@ home-ops-app-chart:
 
   podAnnotations:
     reloader.stakater.com/auto: "true"
+    instrumentation.opentelemetry.io/inject-nodejs: papra
 
   # The rootless image creates a system user (UID/GID 999); setting 1000 makes
   # sure the mounted /app/app-data Longhorn PVC is writable by the container.

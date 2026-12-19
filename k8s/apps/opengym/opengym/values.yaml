@@ -165,6 +165,9 @@ home-ops-app-chart:
   # Restart when the Bitwarden-backed OIDC client secret rotates.
   podAnnotations:
     reloader.stakater.com/auto: "true"
+    instrumentation.opentelemetry.io/inject-nodejs: opengym
+    # The API is the only instrumented container; never inject the web proxy.
+    instrumentation.opentelemetry.io/container-names: opengym
 
   # Native OIDC, so no Authentik forward-auth on the route.
   home-ops-route-chart:

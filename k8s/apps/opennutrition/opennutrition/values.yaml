@@ -12,6 +12,9 @@ home-ops-app-chart:
     tag: "0.3.2"
     pullPolicy: IfNotPresent
 
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-nodejs: opennutrition
+
   ports:
     - name: http
       containerPort: 3000

@@ -15,6 +15,9 @@ home-ops-app-chart:
   podSecurityContext:
     fsGroup: 1000
 
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-dotnet: chaptarr
+
   ports:
     - name: http
       containerPort: 8789

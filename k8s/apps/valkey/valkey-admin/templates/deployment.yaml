@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app: valkey-admin
+      annotations:
+        instrumentation.opentelemetry.io/inject-nodejs: valkey-admin
     spec:
       containers:
         - name: valkey-admin
