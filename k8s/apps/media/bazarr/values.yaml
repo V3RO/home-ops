@@ -1,4 +1,7 @@
 home-ops-app-chart:
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-python: bazarr
+    instrumentation.opentelemetry.io/otel-python-platform: musl
   image:
     repository: lscr.io/linuxserver/bazarr
     tag: "1.6.2"
@@ -16,6 +19,9 @@ home-ops-app-chart:
       protocol: TCP
 
   env:
+    # Make bundled Flask discoverable when the injected SDK initializes.
+    - name: PYTHONPATH
+      value: /app/bazarr/bin/libs
     - name: PUID
       value: "1000"
     - name: PGID
