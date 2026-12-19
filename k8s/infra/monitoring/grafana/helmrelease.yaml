@@ -65,7 +65,8 @@ spec:
       grafana.ini:
         tracing.opentelemetry:
           sampler_type: probabilistic
-          sampler_param: 0.1
+          # Sample Grafana roots at 2%; OTLP still follows incoming trace parents.
+          sampler_param: 0.02
           filter_operational_endpoints: true
           custom_attributes: "service.namespace:monitoring,k8s.namespace.name:monitoring,k8s.deployment.name:grafana"
         tracing.opentelemetry.otlp:

@@ -6,3 +6,5 @@ metadata:
 data:
   storage.json: |-
 {{ .Files.Get "dashboards/storage.json" | indent 4 }}
+  control-plane-io.json: |-
+{{ .Files.Get "dashboards/control-plane-io.json" | indent 4 }}

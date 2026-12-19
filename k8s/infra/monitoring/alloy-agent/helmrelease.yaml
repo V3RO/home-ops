@@ -215,6 +215,25 @@ spec:
                   }
                 }
               }
+              // Promote existing application trace IDs without adding Loki stream labels.
+              stage.match {
+                selector = `{namespace="monitoring", container="grafana"} |= "traceID="`
+                stage.regex {
+                  expression = `(?:^|\s)traceID=(?P<app_trace_id>[a-fA-F0-9]{32})\b`
+                }
+                stage.structured_metadata {
+                  values = { trace_id = "app_trace_id" }
+                }
+              }
+              stage.match {
+                selector = `{namespace="media", container="seerr"} |= "trace_id"`
+                stage.regex {
+                  expression = `"trace_id"\s*:\s*"(?P<app_trace_id>[a-fA-F0-9]{32})"`
+                }
+                stage.structured_metadata {
+                  values = { trace_id = "app_trace_id" }
+                }
+              }
               stage.label_drop {
                 values = ["filename"]
               }
