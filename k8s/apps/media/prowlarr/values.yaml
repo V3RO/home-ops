@@ -1,6 +1,6 @@
 image:
   repository: lscr.io/linuxserver/prowlarr
-  tag: "1.37.0"
+  tag: "3.1.0"
   pullPolicy: IfNotPresent
 
 env:
