@@ -1,0 +1,71 @@
+groups:
+  - name: gateway.slo
+    interval: 1m
+    rules:
+      - record: gateway:slo_eligible:increase5m
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class=~"[235]"}[5m]))
+      - record: gateway:slo_errors:increase5m
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class="5"}[5m]))
+          or (0 * gateway:slo_eligible:increase5m)
+      - record: gateway:slo_burn:ratio5m
+        expr: gateway:slo_errors:increase5m / (gateway:slo_eligible:increase5m > 0) / 0.001
+      - record: gateway:slo_eligible:increase30m
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class=~"[235]"}[30m]))
+      - record: gateway:slo_errors:increase30m
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class="5"}[30m]))
+          or (0 * gateway:slo_eligible:increase30m)
+      - record: gateway:slo_burn:ratio30m
+        expr: gateway:slo_errors:increase30m / (gateway:slo_eligible:increase30m > 0) / 0.001
+      - record: gateway:slo_eligible:increase2h
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class=~"[235]"}[2h]))
+      - record: gateway:slo_errors:increase2h
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class="5"}[2h]))
+          or (0 * gateway:slo_eligible:increase2h)
+      - record: gateway:slo_burn:ratio2h
+        expr: gateway:slo_errors:increase2h / (gateway:slo_eligible:increase2h > 0) / 0.001
+      - record: gateway:slo_eligible:increase24h
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class=~"[235]"}[24h]))
+      - record: gateway:slo_errors:increase24h
+        expr: |
+          sum by(service) (increase(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class="5"}[24h]))
+          or (0 * gateway:slo_eligible:increase24h)
+      - record: gateway:slo_burn:ratio24h
+        expr: gateway:slo_errors:increase24h / (gateway:slo_eligible:increase24h > 0) / 0.001
+      - record: gateway:slo_success:ratio24h
+        expr: 1 - gateway:slo_burn:ratio24h * 0.001
+      - record: gateway:slo_budget_remaining:ratio24h
+        expr: 1 - gateway:slo_burn:ratio24h
+      - alert: GatewaySLOFastBurn
+        expr: |
+          gateway:slo_burn:ratio30m > 10 and gateway:slo_burn:ratio5m > 10
+          and gateway:slo_errors:increase30m >= 3
+        for: 3m
+        labels: {severity: critical, component: mesh}
+        annotations:
+          summary: 'Fast HTTPS error budget burn on {{ $labels.service }}'
+          description: 'Over 10x the 99.9% error allowance in both 5m and 30m. Inspect gateway 5xx and upstream failures.'
+      - alert: GatewaySLOSlowBurn
+        expr: |
+          gateway:slo_burn:ratio2h > 3 and gateway:slo_burn:ratio30m > 3
+          and gateway:slo_errors:increase2h >= 3
+        for: 15m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'Sustained HTTPS error budget burn on {{ $labels.service }}'
+          description: 'Over 3x the 99.9% error allowance in both 30m and 2h. Check the gateway SLO dashboard.'
+      - alert: GatewaySLOInputMissing
+        expr: |
+          (max by(service) (up{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external"}) == 1)
+          unless on(service) count by(service) (envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*",envoy_response_code_class=~"[235]"})
+        for: 10m
+        labels: {severity: warning, component: mesh}
+        annotations:
+          summary: 'HTTPS SLO counters missing on {{ $labels.service }}'
+          description: 'The gateway target is up but the expected response counters are absent.'

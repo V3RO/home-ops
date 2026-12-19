@@ -1,4 +1,4 @@
-{{- range $name := list "storage" "thanos" "kubernetes" "monitoring" "network" "gitops" "credentials" "database" "mesh" }}
+{{- range $name := list "storage" "thanos" "kubernetes" "monitoring" "network" "gitops" "credentials" "database" "mesh" "slo" }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule

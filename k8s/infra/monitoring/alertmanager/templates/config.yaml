@@ -6,6 +6,11 @@ metadata:
 spec:
   inhibitRules:
     - sourceMatch:
+        - {name: alertname, matchType: '=', value: GatewaySLOFastBurn}
+      targetMatch:
+        - {name: alertname, matchType: '=', value: GatewaySLOSlowBurn}
+      equal: [cluster, service]
+    - sourceMatch:
         - {name: alertname, matchType: '=', value: KubernetesNodeNotReady}
         - {name: node, matchType: '=~', value: '.+'}
       targetMatch:

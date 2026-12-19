@@ -18,3 +18,5 @@ data:
 {{ .Files.Get "dashboards/mesh.json" | indent 4 }}
   apm.json: |-
 {{ .Files.Get "dashboards/apm.json" | indent 4 }}
+  gateway-slo.json: |-
+{{ .Files.Get "dashboards/gateway-slo.json" | indent 4 }}

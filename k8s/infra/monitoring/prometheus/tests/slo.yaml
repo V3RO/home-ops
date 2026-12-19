@@ -1,0 +1,153 @@
+rule_files:
+  - ../rules/slo.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # 24h windows: exactly 0.1% errors on internal-gateway (1000 eligible/min:
+  # 2xx+3xx+5xx; the 4xx, 1xx and admin-prefix series must be excluded) yields
+  # burn ratio 1, success 0.999 and a fully spent budget. kgateway-external
+  # sees only 2xx, so success stays 1.
+  - interval: 1m
+    input_series:
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="2"}'
+        values: '0+998x1439'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="3"}'
+        values: '0+1x1439'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="5"}'
+        values: '0+1x1439'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="4"}'
+        values: '0+10000x1439'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="admin",envoy_response_code_class="5"}'
+        values: '0+500x1439'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="1"}'
+        values: '0+100x1439'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="kgateway-external",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="2"}'
+        values: '0+50x1439'
+    promql_expr_test:
+      - expr: gateway:slo_burn:ratio24h
+        eval_time: 1439m
+        exp_samples:
+          - labels: 'gateway:slo_burn:ratio24h{service="internal-gateway"}'
+            value: 1
+          - labels: 'gateway:slo_burn:ratio24h{service="kgateway-external"}'
+            value: 0
+      - expr: gateway:slo_success:ratio24h
+        eval_time: 1439m
+        exp_samples:
+          - labels: 'gateway:slo_success:ratio24h{service="internal-gateway"}'
+            value: 0.999
+          - labels: 'gateway:slo_success:ratio24h{service="kgateway-external"}'
+            value: 1
+      - expr: gateway:slo_budget_remaining:ratio24h
+        eval_time: 1439m
+        exp_samples:
+          - labels: 'gateway:slo_budget_remaining:ratio24h{service="internal-gateway"}'
+            value: 0
+          - labels: 'gateway:slo_budget_remaining:ratio24h{service="kgateway-external"}'
+            value: 1
+
+  # Genuinely idle: a flat counter (zero eligible responses) must produce no
+  # success or burn samples at all — no traffic is not 100% success.
+  - interval: 1m
+    input_series:
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="2"}'
+        values: '42x35'
+    promql_expr_test:
+      - expr: gateway:slo_success:ratio24h
+        eval_time: 30m
+        exp_samples: []
+      - expr: gateway:slo_burn:ratio5m
+        eval_time: 30m
+        exp_samples: []
+
+  # Fast burn: 2% errors (2 of 100/min) for 35 minutes is 20x allowance on the
+  # 5m and 30m windows — pending immediately, firing well before 10m, cleared
+  # once 5m of clean traffic has elapsed after t=35m.
+  - interval: 1m
+    input_series:
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="2"}'
+        values: '0+98x95'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="5"}'
+        values: '0+2x35 70x60'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GatewaySLOFastBurn
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: GatewaySLOFastBurn
+        exp_alerts:
+          - exp_labels:
+              alertname: GatewaySLOFastBurn
+              severity: critical
+              component: mesh
+              service: internal-gateway
+            exp_annotations:
+              summary: 'Fast HTTPS error budget burn on internal-gateway'
+              description: 'Over 10x the 99.9% error allowance in both 5m and 30m. Inspect gateway 5xx and upstream failures.'
+      - eval_time: 42m
+        alertname: GatewaySLOFastBurn
+        exp_alerts: []
+
+  # Slow burn: 0.5% errors is 5x allowance on the 30m and 2h windows — the
+  # slow alert fires, the fast threshold (>10x) is never reached.
+  - interval: 1m
+    input_series:
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="2"}'
+        values: '0+995x135'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="5"}'
+        values: '0+5x135'
+    alert_rule_test:
+      - eval_time: 130m
+        alertname: GatewaySLOSlowBurn
+        exp_alerts:
+          - exp_labels:
+              alertname: GatewaySLOSlowBurn
+              severity: warning
+              component: mesh
+              service: internal-gateway
+            exp_annotations:
+              summary: 'Sustained HTTPS error budget burn on internal-gateway'
+              description: 'Over 3x the 99.9% error allowance in both 30m and 2h. Check the gateway SLO dashboard.'
+      - eval_time: 130m
+        alertname: GatewaySLOFastBurn
+        exp_alerts: []
+
+  # A single error on a low-traffic gateway never reaches the >=3 error gate;
+  # a separate gateway with no errors must stay silent too.
+  - interval: 1m
+    input_series:
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="2"}'
+        values: '0+4x60'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="internal-gateway",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="5"}'
+        values: '0x5 1x60'
+      - series: 'envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service="kgateway-external",envoy_http_conn_manager_prefix="https_443",envoy_response_code_class="2"}'
+        values: '0+50x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: GatewaySLOFastBurn
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: GatewaySLOSlowBurn
+        exp_alerts: []
+
+  # Scrape target is up but the expected HTTPS counters are absent: the input
+  # guard fires only for that gateway; a down target is not matched.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="prometheus.scrape.pods",service="internal-gateway"}'
+        values: '1x15'
+      - series: 'up{job="prometheus.scrape.pods",service="kgateway-external"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: GatewaySLOInputMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: GatewaySLOInputMissing
+              severity: warning
+              component: mesh
+              service: internal-gateway
+            exp_annotations:
+              summary: 'HTTPS SLO counters missing on internal-gateway'
+              description: 'The gateway target is up but the expected response counters are absent.'
