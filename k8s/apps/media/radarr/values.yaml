@@ -1,5 +1,5 @@
 image:
-  repository: lscr.io/linuxserver/radarr
+  repository: ghcr.io/linuxserver/radarr
   tag: "6.4.4"
   pullPolicy: IfNotPresent
 

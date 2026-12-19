@@ -49,6 +49,7 @@ externalSecret:
   keys:
     forgejoToken: renovate-forgejo-token
     githubToken: renovate-github-token
+    ghcrToken: renovate-ghcr-token
     oidcClientSecret: authentik-renovate-client-secret
     sessionSecret: renovate-session-secret
 

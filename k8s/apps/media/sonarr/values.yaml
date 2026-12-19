@@ -1,5 +1,5 @@
 image:
-  repository: lscr.io/linuxserver/sonarr
+  repository: ghcr.io/linuxserver/sonarr
   tag: "4.0.20"
   pullPolicy: IfNotPresent
 
