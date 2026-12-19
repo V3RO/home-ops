@@ -1,6 +1,16 @@
 home-ops-app-chart:
   podAnnotations:
     instrumentation.opentelemetry.io/inject-nodejs: "homelab"
+  readinessProbe:
+    httpGet:
+      path: /api/healthcheck
+      port: http
+      httpHeaders:
+        - name: Host
+          value: home.schober.dev
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
   image:
     repository: ghcr.io/gethomepage/homepage
     tag: v1.13.2

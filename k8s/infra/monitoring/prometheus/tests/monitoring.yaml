@@ -465,7 +465,11 @@ tests:
       - series: 'traces_spanmetrics_calls_total{source="tempo",service="bazarr",span_kind="SPAN_KIND_SERVER"}'
         values: '0x48 0+1x47'
       - series: 'traces_spanmetrics_calls_total{source="tempo",service="seerr",span_kind="SPAN_KIND_SERVER"}'
-        values: '0+1x40 40x55'
+        values: '0+1x40 stale'
+      - series: 'kube_deployment_status_replicas_available{namespace="homepage",deployment="homepage"}'
+        values: '1x95'
+      - series: 'traces_spanmetrics_calls_total{source="tempo",service="homepage",span_kind="SPAN_KIND_SERVER"}'
+        values: '0+1x95'
     alert_rule_test:
       - eval_time: 47m
         alertname: OtelApplicationTracesMissing
