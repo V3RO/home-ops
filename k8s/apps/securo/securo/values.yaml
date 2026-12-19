@@ -65,6 +65,12 @@ securo:
     celeryBrokerUrl: ""
     celeryResultBackend: ""
 
+  backend:
+    # Service identity for the injected OTel SDK; also bumps the pod to roll.
+    extraEnv:
+      - name: OTEL_SERVICE_NAME
+        value: securo-backend
+
   persistence:
     # Backend and worker both mount this volume, so it must be RWX. Cold
     # receipts and invoice logos go to the replicated HDD pool; the hot

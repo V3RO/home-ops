@@ -107,6 +107,8 @@ immich:
                 spec:
                   timeoutSeconds: 10
         pod:
+          annotations:
+            instrumentation.opentelemetry.io/inject-python: immich-machine-learning
           nodeSelector:
             intel.feature.node.kubernetes.io/gpu: "true"
     persistence:
