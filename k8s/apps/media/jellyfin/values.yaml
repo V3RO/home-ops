@@ -1,5 +1,7 @@
 # --- Upstream jellyfin chart values (nested under `jellyfin:` dependency key) ---
 jellyfin:
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-dotnet: jellyfin
   image:
     tag: 12.0
   deploymentStrategy:

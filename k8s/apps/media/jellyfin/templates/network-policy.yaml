@@ -35,3 +35,15 @@ spec:
           port: 636
         - protocol: TCP
           port: 6636
+    # Alloy OTLP/HTTP receiver for injected .NET tracing.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: alloy
+              app.kubernetes.io/name: alloy
+      ports:
+        - protocol: TCP
+          port: 4318
