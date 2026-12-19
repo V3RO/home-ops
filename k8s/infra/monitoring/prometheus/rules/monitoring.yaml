@@ -26,6 +26,20 @@ groups:
         annotations:
           summary: 'Python probe traces are missing'
           description: 'No new probe to frontend service graph requests in 10 minutes. Check the probe, injection, Alloy and Tempo.'
+      - alert: OtelApplicationTracesMissing
+        expr: |
+          (
+            max by (namespace, service) (
+              label_replace(kube_deployment_status_replicas_available{deployment=~"bazarr|chaptarr|jellyfin|mealie|homepage|homarr|opengym|opennutrition|papra|securo-backend|immich-machine-learning|valkey-admin"} > 0, "service", "$1", "deployment", "(.+)")
+              or label_replace(kube_statefulset_status_replicas_ready{namespace="media",statefulset="seerr"} > 0, "service", "$1", "statefulset", "(.+)")
+            )
+            unless on(service) (sum by(service) (increase(traces_spanmetrics_calls_total{source="tempo",span_kind="SPAN_KIND_SERVER"}[30m])) > 0)
+          ) and on() (sum(increase(traces_service_graph_request_total{source="tempo",client="otel-python-probe",server="otel-frontend"}[10m])) > 0)
+        for: 15m
+        labels: {severity: warning, component: monitoring}
+        annotations:
+          summary: 'No server traces from {{ $labels.namespace }}/{{ $labels.service }}'
+          description: 'Application replicas are available and the trace probe is working. Check injection, health request sampling and OTLP delivery.'
       - alert: KubeStateMetricsUnavailable
         expr: |
           (sum(up{job="kube-state-metrics"}) or vector(0)) == 0

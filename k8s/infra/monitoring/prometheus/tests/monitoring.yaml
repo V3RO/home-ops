@@ -443,3 +443,66 @@ tests:
             exp_annotations:
               summary: 'Python probe traces are missing'
               description: 'No new probe to frontend service graph requests in 10 minutes. Check the probe, injection, Alloy and Tempo.'
+
+  # OtelApplicationTracesMissing: bazarr is available but exports no server
+  # spans for ~48 minutes while the probe edge keeps increasing, so it fires.
+  # Span exports resuming at 49m clear it again. Seerr keeps tracing for 40m,
+  # then goes quiet: the 30m increase window expires around 70m, pending until
+  # the 15m gate makes it fire around 85m. Unavailable (jellyfin=0) and
+  # unrelated deployments must never match.
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="media",deployment="bazarr"}'
+        values: '1x95'
+      - series: 'kube_statefulset_status_replicas_ready{namespace="media",statefulset="seerr"}'
+        values: '1x95'
+      - series: 'kube_deployment_status_replicas_available{namespace="media",deployment="jellyfin"}'
+        values: '0x95'
+      - series: 'kube_deployment_status_replicas_available{namespace="unrelated",deployment="other"}'
+        values: '1x95'
+      - series: 'traces_service_graph_request_total{source="tempo",client="otel-python-probe",server="otel-frontend"}'
+        values: '0+5x95'
+      - series: 'traces_spanmetrics_calls_total{source="tempo",service="bazarr",span_kind="SPAN_KIND_SERVER"}'
+        values: '0x48 0+1x47'
+      - series: 'traces_spanmetrics_calls_total{source="tempo",service="seerr",span_kind="SPAN_KIND_SERVER"}'
+        values: '0+1x40 40x55'
+    alert_rule_test:
+      - eval_time: 47m
+        alertname: OtelApplicationTracesMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: OtelApplicationTracesMissing
+              severity: warning
+              component: monitoring
+              namespace: media
+              service: bazarr
+            exp_annotations:
+              summary: 'No server traces from media/bazarr'
+              description: 'Application replicas are available and the trace probe is working. Check injection, health request sampling and OTLP delivery.'
+      - eval_time: 50m
+        alertname: OtelApplicationTracesMissing
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: OtelApplicationTracesMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: OtelApplicationTracesMissing
+              severity: warning
+              component: monitoring
+              namespace: media
+              service: seerr
+            exp_annotations:
+              summary: 'No server traces from media/seerr'
+              description: 'Application replicas are available and the trace probe is working. Check injection, health request sampling and OTLP delivery.'
+
+  # Same shape but the probe edge is absent: the pipeline cannot be trusted to
+  # be up, so the app-coverage alert must stay silent despite an available,
+  # untraced bazarr.
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="media",deployment="bazarr"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: OtelApplicationTracesMissing
+        exp_alerts: []
