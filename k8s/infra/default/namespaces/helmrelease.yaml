@@ -169,7 +169,12 @@ spec:
       - name: mc-router
         labels:
           istio.io/dataplane-mode: none
+      # Only the backend pods admit the python injector (webhook CEL pins
+      # app.kubernetes.io/component == backend); worker, beat and frontend are
+      # never touched.
       - name: securo
+        annotations:
+          instrumentation.opentelemetry.io/inject-python: securo-backend
       - name: papra
       - name: homarr
         annotations:
