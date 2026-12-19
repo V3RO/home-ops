@@ -87,7 +87,7 @@ home-ops-app-chart:
 
   extraContainers:
     - name: web
-      image: ghcr.io/duartesantos8/opengym-web:1.4.6
+      image: ghcr.io/duartesantos8/opengym-web:1.4.7
       imagePullPolicy: IfNotPresent
       env:
         # The image runs as uid 101, which cannot bind port 80 on Kubernetes.
