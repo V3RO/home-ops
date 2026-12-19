@@ -12,11 +12,30 @@ those namespaces exclusively. Go
 `media` and `homarr` are shared namespaces (they also run CNPG clusters), so a
 CEL `matchCondition` on the pod webhook narrows admission there further: only
 pods whose `app.kubernetes.io/instance`/`name` label pair identifies the opted
-app are mutated — `seerr` in `media`, `homarr` (with serviceAccount `homarr`)
-in `homarr`. Database pods in those namespaces never reach the injector.
+app are mutated — `seerr` in `media`; `bazarr` and `jellyfin` in `media`
+additionally must run under a serviceAccount matching their app name;
+`homarr` (with serviceAccount `homarr`) in `homarr`. Database pods in those
+namespaces never reach the injector.
 
-Dedicated `Instrumentation` resources (`seerr`, `homarr`) back those apps —
-shared namespaces do not get the generic `homelab` profile.
+Dedicated `Instrumentation` resources (`seerr`, `homarr`, `bazarr`, `jellyfin`)
+back those apps — shared namespaces do not get the generic `homelab` profile.
+
+Per-app notes:
+
+- **bazarr** (`inject-python` + `otel-python-platform: musl`): Alpine/musl
+  image. The app vendors its Python deps in `/app/bazarr/bin/libs` (flask,
+  werkzeug, waitress); the workload sets that as `PYTHONPATH` so the injected
+  SDK can discover the bundled Flask at startup — the operator merges it
+  between the sitecustomize dir and the agent site-packages, which was
+  verified to instrument `GET /` correctly.
+- **jellyfin** (`inject-dotnet`): Debian/glibc image on .NET 10, which passes
+  the auto-instrumentation rule engine (verified: ASP.NET Core server spans
+  export with propagated context). The `OTEL_DOTNET_AUTO_{METRICS,LOGS}_ENABLED=false`
+  env vars live in its Instrumentation.
+- **sonarr**: do NOT onboard — it ships self-contained .NET 6.0.13, below the
+  .NET 10 minimum of `autoinstrumentation-dotnet:1.20.0` (verified: the
+  profiler refuses to attach and no spans are produced, though the app itself
+  keeps running).
 
 ## Opting in
 

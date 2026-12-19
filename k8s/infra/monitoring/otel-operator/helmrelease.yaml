@@ -44,7 +44,10 @@ spec:
                         (has(object.metadata.labels) && 'app.kubernetes.io/instance' in object.metadata.labels &&
                         'app.kubernetes.io/name' in object.metadata.labels &&
                         object.metadata.labels['app.kubernetes.io/instance'] == object.metadata.labels['app.kubernetes.io/name'] &&
-                        ((request.namespace == 'media' && object.metadata.labels['app.kubernetes.io/name'] == 'seerr') ||
+                        ((request.namespace == 'media' &&
+                        (object.metadata.labels['app.kubernetes.io/name'] == 'seerr' ||
+                        (object.metadata.labels['app.kubernetes.io/name'] in ['bazarr', 'jellyfin'] &&
+                        object.spec.serviceAccountName == object.metadata.labels['app.kubernetes.io/name']))) ||
                         (request.namespace == 'homarr' && object.metadata.labels['app.kubernetes.io/name'] == 'homarr' && object.spec.serviceAccountName == 'homarr')))
   values:
     opentelemetry-operator:
