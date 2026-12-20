@@ -1,7 +1,7 @@
 home-ops-app-chart:
   image:
     repository: ghcr.io/papra-hq/papra
-    tag: "26.7.1-rootless"
+    tag: "26.8.0-rootless"
     pullPolicy: IfNotPresent
 
   # Single writer for the local SQLite database and task queue on the PVC.
