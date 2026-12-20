@@ -6,7 +6,7 @@ type: application
 dependencies:
   - name: kube-state-metrics
     repository: https://prometheus-community.github.io/helm-charts
-    version: 5.27.0
+    version: 5.37.0
   - name: prometheus-node-exporter
     repository: https://prometheus-community.github.io/helm-charts
     version: 4.42.0
