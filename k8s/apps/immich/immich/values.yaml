@@ -87,7 +87,7 @@ immich:
           main:
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
-              tag: v2.6.3-openvino
+              tag: v2.7.5-openvino
             env:
               MACHINE_LEARNING_WORKER_TIMEOUT: "300"
               MACHINE_LEARNING_MODEL_REVISION: "v2"
