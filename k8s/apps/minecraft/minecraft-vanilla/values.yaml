@@ -217,7 +217,7 @@ minecraft-exporter:
 # the newest tag older than 7 days (2026.12.0 was published 2026-12-02).
 resticBackup:
   enabled: true
-  image: docker.io/itzg/mc-backup:2026.12.2
+  image: docker.io/itzg/mc-backup:2026.12.3
   repository: s3:http://versitygw.versitygw.svc.cluster.local:7070/minecraft-backups/minecraft-vanilla-restic
   interval: 24h
   retention: "--keep-daily 7"
