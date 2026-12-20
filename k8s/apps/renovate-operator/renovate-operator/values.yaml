@@ -56,7 +56,8 @@ externalSecret:
 renovateJob:
   name: forgejo
   # Runs hourly; each repo restricts when PRs are created via `schedule` in its renovate.json.
-  schedule: "0 * * * *"
+  # Off the top of the hour: ghcr.io answers anonymous requests (incl. Renovate's registry auth probe) with 429 around :00.
+  schedule: "37 * * * *"
   endpoint: https://git.schober.dev/api/v1
   image: ghcr.io/renovatebot/renovate:44.264.1
   parallelism: 2
