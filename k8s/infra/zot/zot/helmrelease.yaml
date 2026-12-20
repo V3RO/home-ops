@@ -50,7 +50,7 @@ spec:
       # Do not start an empty registry if the NAS claim is replaced.
       initContainers:
         - name: check-registry
-          image: busybox:1.37.0
+          image: busybox:1.38.0
           command: [sh, -ec, 'test -s /data/registry/charts/home-ops-app-chart/index.json']
           volumeMounts:
             - name: zot-iscsi

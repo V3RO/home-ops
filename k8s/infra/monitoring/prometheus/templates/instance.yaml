@@ -61,7 +61,7 @@ spec:
   # One-time migration: preserve the old UID's private upload staging directory.
   initContainers:
     - name: migrate-thanos-staging
-      image: busybox:1.37.0
+      image: busybox:1.38.0
       command: [sh, -ec]
       args:
         - |
