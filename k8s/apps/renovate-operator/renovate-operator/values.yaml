@@ -59,6 +59,6 @@ renovateJob:
   # Off the top of the hour: ghcr.io answers anonymous requests (incl. Renovate's registry auth probe) with 429 around :00.
   schedule: "37 * * * *"
   endpoint: https://git.schober.dev/api/v1
-  image: ghcr.io/renovatebot/renovate:44.264.1
+  image: ghcr.io/renovatebot/renovate:45.44.5
   parallelism: 2
   gitAuthor: "Renovate Bot <renovate-bot@schober.dev>"
