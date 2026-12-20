@@ -6,10 +6,10 @@ version: 0.1.0
 appVersion: "1.23.1"
 dependencies:
   - name: radar
-    version: 1.23.1
+    version: 1.24.1
     repository: https://skyhook-io.github.io/helm-charts
   - name: radar
-    version: 1.23.1
+    version: 1.24.1
     repository: https://skyhook-io.github.io/helm-charts
     alias: radar-agents
   - name: home-ops-cnpg-cluster-chart
