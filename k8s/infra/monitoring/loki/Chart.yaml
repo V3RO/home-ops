@@ -6,4 +6,4 @@ type: application
 dependencies:
   - name: loki
     repository: https://grafana-community.github.io/helm-charts
-    version: 22.5.0
+    version: 22.6.0
