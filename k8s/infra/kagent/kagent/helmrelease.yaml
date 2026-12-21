@@ -123,6 +123,11 @@ spec:
         - name: UPSTREAM_URL
           value: "http://kagent-ui:8080"
       extraArgs:
+        # Refresh the bearer token before Authentik's one-hour expiry.
+        scope: openid profile email groups offline_access
+        cookie-refresh: 30m
+        # Existing cookies lack refresh tokens; start a fresh OIDC session.
+        cookie-name: _kagent_oidc
         skip-jwt-bearer-tokens: false
         reverse-proxy: true
         code-challenge-method: S256
