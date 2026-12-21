@@ -22,9 +22,6 @@ spec:
       namespace: kube-system
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
-      namespace: agentgateway-system
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
       namespace: opencode
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
@@ -49,9 +46,6 @@ spec:
       namespace: kube-system
     - group: gateway.kgateway.dev
       kind: GatewayExtension
-      namespace: agentgateway-system
-    - group: gateway.kgateway.dev
-      kind: GatewayExtension
       namespace: opencode
     - group: gateway.kgateway.dev
       kind: GatewayExtension
@@ -64,3 +58,21 @@ spec:
       kind: Service
       name: ak-outpost-proxy
 
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: authentik-proxy-agentgateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: agentgateway-system
+    - group: gateway.kgateway.dev
+      kind: GatewayExtension
+      namespace: agentgateway-system
+  to:
+    - group: ""
+      kind: Service
+      name: ak-outpost-proxy
