@@ -23,6 +23,17 @@ spec:
     remediation:
       retries: 3
       remediateLastFailure: true
+  # The bundled self-management MCP needs an authenticated caller. Only expose diagnostics.
+  postRenderers:
+    - kustomize:
+        patches:
+          - patch: |
+              $patch: delete
+              apiVersion: api.kagent.dev/v1alpha3
+              kind: RemoteMCPServer
+              metadata:
+                name: kagent-api
+                namespace: kagent
   values:
     global:
       watchNamespaces:

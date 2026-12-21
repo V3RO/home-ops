@@ -395,6 +395,7 @@ spec:
               name: Kagent
               slug: kagent
               metaLaunchUrl: https://kagent.schober.dev
+              icon: https://raw.githubusercontent.com/kagent-dev/kagent/v1.1.0/ui/public/favicon.svg
             access: admin
           - name: radarr
             provider:
