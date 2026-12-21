@@ -22,6 +22,9 @@ spec:
       namespace: kube-system
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
+      namespace: agentgateway-system
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
       namespace: opencode
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
@@ -44,6 +47,9 @@ spec:
     - group: gateway.kgateway.dev
       kind: GatewayExtension
       namespace: kube-system
+    - group: gateway.kgateway.dev
+      kind: GatewayExtension
+      namespace: agentgateway-system
     - group: gateway.kgateway.dev
       kind: GatewayExtension
       namespace: opencode

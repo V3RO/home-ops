@@ -13,7 +13,7 @@ spec:
     name: flux-system
     namespace: flux-system
   path: ./k8s/infra/agentgateway-system/mcp-gateway
-  prune: true
+  prune: false
   dependsOn:
     - name: agentgateway
     - name: namespaces

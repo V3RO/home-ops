@@ -85,6 +85,8 @@ metadata:
 spec:
   parentRefs:
     - name: ai-gateway
+    - name: agent-gateway
+      sectionName: ai
   rules:
     - matches:
         - path:

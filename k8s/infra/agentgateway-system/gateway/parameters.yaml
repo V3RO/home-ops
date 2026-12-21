@@ -1,0 +1,44 @@
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayParameters
+metadata:
+  name: agent-gateway
+spec:
+  service:
+    spec:
+      type: ClusterIP
+  deployment:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: ui-proxy
+              image: nginxinc/nginx-unprivileged:1.30.0-alpine
+              command: [nginx, -g, 'daemon off;']
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 101
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              volumeMounts:
+                - name: ui-config
+                  mountPath: /etc/nginx/nginx.conf
+                  subPath: nginx.conf
+                  readOnly: true
+                - name: ui-tmp
+                  mountPath: /tmp
+          volumes:
+            - name: ui-config
+              configMap:
+                name: agent-gateway-ui
+            - name: ui-tmp
+              emptyDir:
+                sizeLimit: 32Mi

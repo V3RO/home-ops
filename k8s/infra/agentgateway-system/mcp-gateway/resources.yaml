@@ -77,6 +77,8 @@ metadata:
 spec:
   parentRefs:
     - name: mcp-gateway
+    - name: agent-gateway
+      sectionName: mcp
   rules:
     - matches:
         - path:

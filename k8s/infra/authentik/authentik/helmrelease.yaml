@@ -262,6 +262,7 @@ spec:
           - blueprint-radar
           - blueprint-valkey-admin
           - blueprint-hubble
+          - blueprint-agentgateway
           - blueprint-thanos
           - blueprint-thanos-bucket
           - blueprint-tekton
@@ -451,6 +452,16 @@ spec:
               slug: hubble
               metaLaunchUrl: https://hubble.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/cilium.svg
+            access: admin
+          - name: agentgateway
+            provider:
+              name: Agentgateway
+              externalHost: https://agentgateway.schober.dev
+              mode: forward_single
+            application:
+              name: Agentgateway
+              slug: agentgateway
+              metaLaunchUrl: https://agentgateway.schober.dev
             access: admin
           - name: thanos
             provider:
