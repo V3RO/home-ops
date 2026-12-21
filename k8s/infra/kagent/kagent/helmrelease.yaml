@@ -47,9 +47,10 @@ spec:
           mode: trusted-proxy
     substrateWorkerPool:
       create: true
+      name: kagent-microvm
       replicas: 1
-      sandboxClass: gvisor
-      workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0
+      sandboxClass: microvm
+      workerImage: ghcr.io/kagent-dev/substrate/ateworker-microvm:v1.1.0
       template:
         nodeSelector:
           kubernetes.io/hostname: ctrl-03

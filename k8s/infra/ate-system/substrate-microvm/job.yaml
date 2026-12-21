@@ -1,0 +1,71 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: substrate-microvm-v3
+  namespace: ate-system
+spec:
+  activeDeadlineSeconds: 840
+  backoffLimit: 2
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: 4Gi
+        - name: scripts
+          configMap:
+            name: microvm-scripts
+      initContainers:
+        - name: fetch
+          image: python:3.14-slim
+          command: ["python", "/scripts/assets.py"]
+          workingDir: /work
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 2Gi
+            limits:
+              memory: 512Mi
+              ephemeral-storage: 4Gi
+      containers:
+        - name: stage
+          image: curlimages/curl:8.24.0
+          workingDir: /work
+          command: ["sh", "-ec"]
+          args:
+            - |
+              for asset in objects/*; do
+                printf 'user = "%s:%s"\n' "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" | curl --config - --aws-sigv4 aws:amz:homelab:s3 --fail --silent --show-error --retry 3 --upload-file "$asset" "http://versitygw.versitygw.svc.cluster.local:7070/kagent-snapshots/microvm-assets/amd64/${asset##*/}"
+              done
+          envFrom:
+            - secretRef:
+                name: substrate-s3-credentials
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: work
+              mountPath: /work
+              readOnly: true

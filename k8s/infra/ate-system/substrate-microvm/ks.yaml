@@ -1,0 +1,23 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: substrate-microvm
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./k8s/infra/ate-system/substrate-microvm
+  prune: true
+  dependsOn:
+    - name: substrate
+    - name: substrate-identity
+  healthChecks:
+    - apiVersion: batch/v1
+      kind: Job
+      name: substrate-microvm-v3
+      namespace: ate-system
