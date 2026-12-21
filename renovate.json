@@ -28,6 +28,14 @@
       "depNameTemplate": "cilium",
       "datasourceTemplate": "helm",
       "registryUrlTemplate": "https://helm.cilium.io/"
+    },
+    {
+      "customType": "regex",
+      "description": "The Immich server tag sits on the chart's shared controller without a repository, so the helm-values manager cannot detect it",
+      "managerFilePatterns": ["/^k8s\\/apps\\/immich\\/immich\\/values\\.yaml$/"],
+      "matchStrings": ["image:\\s*\\n\\s*tag:\\s*\"?(?<currentValue>v[^\\s\"]+)\"?\\s*\\n"],
+      "depNameTemplate": "ghcr.io/immich-app/immich-server",
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -63,6 +71,63 @@
       "groupSlug": "istio"
     },
     {
+      "description": "kgateway and its CRDs chart are upgraded together",
+      "matchFileNames": ["k8s/infra/kgateway-system/**"],
+      "groupName": "kgateway",
+      "groupSlug": "kgateway"
+    },
+    {
+      "description": "Prometheus Operator (kube-prometheus-stack) and prometheus-operator-crds are upgraded together",
+      "matchFileNames": [
+        "k8s/infra/monitoring/prometheus-operator/**",
+        "k8s/infra/monitoring/prometheus-operator-crds/**"
+      ],
+      "groupName": "prometheus-operator",
+      "groupSlug": "prometheus-operator",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Renovate CLI image run by the RenovateJob and the renovate-operator chart are upgraded together",
+      "matchFileNames": ["k8s/apps/renovate-operator/**"],
+      "groupName": "renovate",
+      "groupSlug": "renovate",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Intel device plugin operator and GPU plugin are upgraded together",
+      "matchFileNames": ["k8s/infra/intel/**"],
+      "groupName": "intel-device-plugins",
+      "groupSlug": "intel-device-plugins"
+    },
+    {
+      "description": "Immich server and machine-learning images must run the same version",
+      "matchPackageNames": [
+        "ghcr.io/immich-app/immich-server",
+        "ghcr.io/immich-app/immich-machine-learning"
+      ],
+      "groupName": "immich",
+      "groupSlug": "immich",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "TubeHaus server and web images are released together",
+      "matchPackageNames": [
+        "ghcr.io/biolend83/tubehaus",
+        "ghcr.io/biolend83/tubehaus-web"
+      ],
+      "groupName": "tubehaus",
+      "groupSlug": "tubehaus"
+    },
+    {
+      "description": "openGym API and web images run in one pod and are released together",
+      "matchPackageNames": [
+        "ghcr.io/duartesantos8/opengym-api",
+        "ghcr.io/duartesantos8/opengym-web"
+      ],
+      "groupName": "opengym",
+      "groupSlug": "opengym"
+    },
+    {
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     },
@@ -70,6 +135,12 @@
       "description": "Vert frontend builds should still open PRs without dashboard approval",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["zot.schober.dev/vert-sh/vert"],
+      "dependencyDashboardApproval": false
+    },
+    {
+      "description": "prometheus-operator-crds bumps its major on every operator minor, so it must not hold the prometheus-operator group behind dashboard approval",
+      "matchPackageNames": ["prometheus-operator-crds"],
+      "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": false
     }
   ]
