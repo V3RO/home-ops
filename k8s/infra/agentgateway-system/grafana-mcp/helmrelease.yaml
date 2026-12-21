@@ -33,8 +33,13 @@ spec:
         - --address=0.0.0.0:8000
         - --enabled-tools=search,dashboard,datasource,loki,tempo,alerting,prometheus
       disableWrite: true
+      # Agentgateway preserves the authority used by the MCP client.
+      allowedHosts:
+        extra:
+          - mcp-gateway.agentgateway-system.svc.cluster.local:8080
       env:
         GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE: /etc/grafana-mcp/token
+        GRAFANA_USAGE_STATS: disabled
       volumes:
         - name: grafana-api
           secret:
