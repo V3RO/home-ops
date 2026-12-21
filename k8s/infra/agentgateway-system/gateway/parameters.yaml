@@ -12,7 +12,7 @@ spec:
         spec:
           containers:
             - name: ui-proxy
-              image: nginxinc/nginx-unprivileged:1.30.0-alpine
+              image: nginxinc/nginx-unprivileged:1.31.7-alpine
               command: [nginx, -g, 'daemon off;']
               securityContext:
                 runAsNonRoot: true
