@@ -1,0 +1,115 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kagent
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 10m
+  chart:
+    spec:
+      chart: kagent
+      version: "1.1.0"
+      sourceRef:
+        kind: HelmRepository
+        name: kagent-repo
+        namespace: flux-system
+  releaseName: kagent
+  targetNamespace: kagent
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    global:
+      watchNamespaces:
+        - kagent
+    controller:
+      substrateClientCertificate:
+        enabled: true
+    config:
+      server:
+        auth:
+          mode: trusted-proxy
+    substrateWorkerPool:
+      create: true
+      replicas: 1
+      sandboxClass: gvisor
+      workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0
+      template:
+        nodeSelector:
+          kubernetes.io/hostname: ctrl-03
+        resources:
+          requests:
+            cpu: "1"
+            memory: 2Gi
+          limits:
+            cpu: "3"
+            memory: 4Gi
+    harnesses:
+      enabled: true
+      snapshotLocation: s3://kagent-snapshots/kagent/
+      codex:
+        enabled: false
+      claude:
+        enabled: false
+    providers:
+      default: openAI
+      openAI:
+        model: deepseek-v4-pro
+        apiKeySecretRef: ""
+        apiKeySecretKey: ""
+        config:
+          baseUrl: http://ai-gateway.agentgateway-system.svc:8080/v1
+          apiFormat: chatCompletions
+    examples:
+      enabled: false
+    kagent-tools:
+      enabled: true
+      tools:
+        enabledTools:
+          - k8s
+          - prometheus
+        args:
+          - "--read-only"
+        loglevel: info
+        prometheus:
+          url: "http://thanos-query.monitoring.svc.cluster.local:9090"
+      rbac:
+        readOnly: true
+        allowSecrets: false
+    ui:
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: internal-gateway
+            namespace: istio-ingress-internal
+            sectionName: https
+        hostnames:
+          - kagent.schober.dev
+        rules:
+          - backendRefs:
+              - name: kagent-oauth2-proxy
+                port: 4180
+            timeouts:
+              request: 0s
+              backendRequest: 0s
+    oauth2-proxy:
+      enabled: true
+      config:
+        existingSecret: kagent-oidc
+      extraEnv:
+        - name: OIDC_ISSUER_URL
+          value: "https://auth.schober.dev/application/o/kagent/"
+        - name: OIDC_REDIRECT_URL
+          value: "https://kagent.schober.dev/oauth2/callback"
+        - name: UPSTREAM_URL
+          value: "http://kagent-ui:8080"
+      extraArgs:
+        skip-jwt-bearer-tokens: false
+        reverse-proxy: true
+        code-challenge-method: S256
+        upstream-timeout: 1800s

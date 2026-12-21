@@ -125,6 +125,11 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: sonarrClientSecret
+          - name: AUTHENTIK_KAGENT_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret
+                key: kagentClientSecret
           - name: AUTHENTIK_RENOVATE_CLIENT_SECRET
             valueFrom:
               secretKeyRef:
@@ -225,6 +230,7 @@ spec:
           - blueprint-outpost-service-connections
           - blueprint-seerr
           - blueprint-sonarr
+          - blueprint-kagent
           - blueprint-radarr
           - blueprint-prowlarr
           - blueprint-qbittorrent
@@ -369,6 +375,26 @@ spec:
               slug: sonarr
               metaLaunchUrl: https://sonarr.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/sonarr.svg
+            access: admin
+          - name: kagent
+            provider:
+              kind: oauth2
+              name: Kagent
+              clientId: kagent
+              clientSecretEnv: AUTHENTIK_KAGENT_CLIENT_SECRET
+              grantTypes:
+                - authorization_code
+                - refresh_token
+              includeGroups: true
+              includeClaimsInIdToken: true
+              assertEmailVerified: true
+              redirectUris:
+                - url: https://kagent.schober.dev/oauth2/callback
+                  matchingMode: strict
+            application:
+              name: Kagent
+              slug: kagent
+              metaLaunchUrl: https://kagent.schober.dev
             access: admin
           - name: radarr
             provider:
@@ -942,6 +968,7 @@ spec:
         quiClientSecret: authentik-qui-client-secret
         chaptarrClientSecret: authentik-chaptarr-client-secret
         sonarrClientSecret: authentik-sonarr-client-secret
+        kagentClientSecret: authentik-kagent-client-secret
         renovateClientSecret: authentik-renovate-client-secret
         securoClientSecret: authentik-securo-client-secret
         papraClientSecret: authentik-papra-client-secret
