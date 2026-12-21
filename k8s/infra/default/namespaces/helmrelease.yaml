@@ -38,6 +38,9 @@ spec:
       - name: istio-ingress-internal
         labels:
           istio.io/dataplane-mode: none
+      - name: agentgateway-system
+        labels:
+          istio.io/dataplane-mode: none
       - name: kgateway-system
         labels:
           istio.io/dataplane-mode: none

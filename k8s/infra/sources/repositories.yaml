@@ -142,6 +142,16 @@ spec:
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
+  name: agentgateway-repo
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 10m
+  url: oci://cr.agentgateway.dev/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
   name: tekton-operator-repo
   namespace: flux-system
 spec:

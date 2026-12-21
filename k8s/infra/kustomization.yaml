@@ -6,6 +6,7 @@ kind: Kustomization
 # aggregators); component content is built by the component Kustomizations.
 resources:
   - ./sources/ks.yaml
+  - ./agentgateway-system
   - ./argocd
   - ./authentik
   - ./cert-manager
