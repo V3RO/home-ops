@@ -1,0 +1,95 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-mcp-api
+  namespace: agentgateway-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-app-secrets
+  data:
+    - secretKey: token
+      remoteRef:
+        key: mcp-grafana-token
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: grafana-mcp
+  namespace: agentgateway-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: grafana-mcp
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: mcp-gateway
+      ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: grafana
+              app.kubernetes.io/instance: grafana
+      ports:
+        - protocol: TCP
+          port: 3000
+    - ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: grafana
+  namespace: agentgateway-system
+spec:
+  mcp:
+    prefixMode: Never
+    targets:
+      - name: grafana
+        static:
+          host: grafana-mcp.agentgateway-system.svc.cluster.local
+          port: 8000
+          protocol: StreamableHTTP
+          path: /mcp
+          # The chart generates a separate caller token, not the Grafana API token.
+          policies:
+            auth:
+              secretRef:
+                name: grafana-mcp
+                key: server-token
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grafana
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - name: mcp-gateway
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp/grafana
+      timeouts:
+        request: 0s
+        backendRequest: 0s
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: grafana

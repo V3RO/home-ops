@@ -1,0 +1,11 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: grafana
+  namespace: kagent
+spec:
+  description: Read-only Grafana dashboards, alerts, metrics, logs and traces
+  protocol: STREAMABLE_HTTP
+  url: http://mcp-gateway.agentgateway-system.svc.cluster.local:8080/mcp/grafana
+  timeout: 30s
+  sseReadTimeout: 5m

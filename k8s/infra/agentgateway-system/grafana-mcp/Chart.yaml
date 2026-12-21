@@ -1,0 +1,8 @@
+apiVersion: v2
+name: grafana-mcp
+version: 0.1.0
+type: application
+dependencies:
+  - name: grafana-mcp
+    repository: https://grafana-community.github.io/helm-charts
+    version: 0.47.0

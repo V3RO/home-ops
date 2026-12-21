@@ -6,3 +6,4 @@ resources:
   - ./networkpolicy.yaml
   - ./rbac.yaml
   - ./radar.yaml
+  - ./grafana.yaml

@@ -1,0 +1,51 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana-mcp
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 10m
+  chart:
+    spec:
+      chart: ./k8s/infra/agentgateway-system/grafana-mcp
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: grafana-mcp
+  targetNamespace: agentgateway-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    grafana-mcp:
+      grafana:
+        url: http://grafana.monitoring.svc.cluster.local
+      command: [/app/mcp-grafana]
+      extraArgs:
+        - --transport=streamable-http
+        - --address=0.0.0.0:8000
+        - --enabled-tools=search,dashboard,datasource,loki,tempo,alerting,prometheus
+      disableWrite: true
+      env:
+        GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE: /etc/grafana-mcp/token
+      volumes:
+        - name: grafana-api
+          secret:
+            secretName: grafana-mcp-api
+      volumeMounts:
+        - name: grafana-api
+          mountPath: /etc/grafana-mcp
+          readOnly: true
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
