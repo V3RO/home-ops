@@ -1,0 +1,11 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: radar
+  namespace: kagent
+spec:
+  description: Read-only Radar cluster diagnostics and change history
+  protocol: STREAMABLE_HTTP
+  url: http://mcp-gateway.agentgateway-system.svc.cluster.local:8080/mcp/radar
+  timeout: 30s
+  sseReadTimeout: 5m

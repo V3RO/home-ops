@@ -5,3 +5,4 @@ resources:
   - ./agentgateway-crds/ks.yaml
   - ./agentgateway/ks.yaml
   - ./ai-gateway/ks.yaml
+  - ./mcp-gateway/ks.yaml

@@ -21,6 +21,7 @@ spec:
     - name: authentik
     - name: gateway
     - name: substrate-microvm
+    - name: mcp-gateway
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
