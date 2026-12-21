@@ -42,6 +42,8 @@ spec:
       substrateClientCertificate:
         enabled: true
     config:
+      runtimeDefaults:
+        controlPlaneUrl: https://kagent-controller.kagent.svc:8444
       server:
         auth:
           mode: trusted-proxy
