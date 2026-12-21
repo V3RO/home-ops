@@ -8,7 +8,7 @@ spec:
   timeout: 10m
   chart:
     spec:
-      chart: ./k8s/infra/agentgateway-system/grafana-mcp
+      chart: ./k8s/infra/agentgateway-system/mcp-grafana
       sourceRef:
         kind: GitRepository
         name: flux-system

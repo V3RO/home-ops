@@ -77,7 +77,7 @@ spec:
         apiKeySecretRef: ""
         apiKeySecretKey: ""
         config:
-          baseUrl: http://ai-gateway.agentgateway-system.svc:8080/v1
+          baseUrl: http://agent-gateway.agentgateway-system.svc:8080/v1
           apiFormat: chatCompletions
     examples:
       enabled: false

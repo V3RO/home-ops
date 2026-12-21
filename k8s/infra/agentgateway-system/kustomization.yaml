@@ -6,6 +6,8 @@ resources:
   - ./agentgateway/ks.yaml
   - ./ai-gateway/ks.yaml
   - ./mcp-gateway/ks.yaml
-  - ./grafana-mcp/ks.yaml
   - ./mcp-unifi/ks.yaml
+  - ./mcp-grafana/ks.yaml
+  - ./ai-deepseek/ks.yaml
+  - ./mcp-radar/ks.yaml
   - ./gateway/ks.yaml

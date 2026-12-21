@@ -11,12 +11,12 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  path: ./k8s/infra/agentgateway-system/grafana-mcp
+  path: ./k8s/infra/agentgateway-system/mcp-grafana
   prune: true
   dependsOn:
     - name: grafana
     - name: external-secrets-config
-    - name: mcp-gateway
+    - name: agent-gateway
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease

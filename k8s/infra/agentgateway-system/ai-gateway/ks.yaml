@@ -14,16 +14,12 @@ spec:
     namespace: flux-system
   path: ./k8s/infra/agentgateway-system/ai-gateway
   prune: false
+  deletionPolicy: Delete
   dependsOn:
     - name: agentgateway
-    - name: external-secrets-config
     - name: namespaces
   healthChecks:
     - apiVersion: apps/v1
       kind: Deployment
       name: ai-gateway
-      namespace: agentgateway-system
-    - apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      name: deepseek
       namespace: agentgateway-system

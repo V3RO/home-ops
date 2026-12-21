@@ -391,7 +391,7 @@ data:
     metadata:
       name: Proxy Outpost
       labels:
-        blueprints.goauthentik.io/description: "Blueprint for the shared proxy outpost"
+        blueprints.goauthentik.io/description: "Shared proxy outpost for forward-auth applications"
     entries:
       - model: authentik_outposts.outpost
         id: proxy-outpost

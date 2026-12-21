@@ -16,12 +16,12 @@ spec:
   dependsOn:
     - name: kagent-crds
     - name: substrate
-    - name: ai-gateway
+    - name: ai-deepseek
     - name: kagent-db
     - name: authentik
     - name: gateway
     - name: substrate-microvm
-    - name: mcp-gateway
+    - name: mcp-radar
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease

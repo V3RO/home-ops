@@ -6,6 +6,6 @@ metadata:
 spec:
   description: Read-only Radar cluster diagnostics and change history
   protocol: STREAMABLE_HTTP
-  url: http://mcp-gateway.agentgateway-system.svc.cluster.local:8080/mcp/radar
+  url: http://agent-gateway.agentgateway-system.svc.cluster.local:8081/mcp/radar
   timeout: 30s
   sseReadTimeout: 5m

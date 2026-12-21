@@ -461,7 +461,7 @@ spec:
             application:
               name: Agentgateway
               slug: agentgateway
-              metaLaunchUrl: https://agentgateway.schober.dev
+              metaLaunchUrl: https://agentgateway.schober.dev/ui/
             access: admin
           - name: thanos
             provider:

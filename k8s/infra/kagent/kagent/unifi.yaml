@@ -6,6 +6,6 @@ metadata:
 spec:
   description: Read-only UniFi Network site and WAN health
   protocol: STREAMABLE_HTTP
-  url: http://mcp-gateway.agentgateway-system.svc.cluster.local:8080/mcp/unifi
+  url: http://agent-gateway.agentgateway-system.svc.cluster.local:8081/mcp/unifi
   timeout: 60s
   sseReadTimeout: 5m
