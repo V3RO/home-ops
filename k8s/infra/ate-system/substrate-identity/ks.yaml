@@ -1,0 +1,33 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: substrate-identity
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./k8s/infra/ate-system/substrate-identity
+  prune: true
+  dependsOn:
+    - name: namespaces
+    - name: substrate-crds
+    - name: versitygw
+    - name: external-secrets-config
+  healthChecks:
+    - apiVersion: batch/v1
+      kind: Job
+      name: substrate-identity-v1
+      namespace: ate-system
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: substrate-s3-credentials
+      namespace: ate-system
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: kagent-oidc
+      namespace: kagent

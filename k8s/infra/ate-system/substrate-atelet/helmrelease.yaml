@@ -1,0 +1,38 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: substrate-atelet
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 5m
+  chart:
+    spec:
+      chart: substrate-atelet
+      version: "1.1.0"
+      sourceRef:
+        kind: HelmRepository
+        name: substrate-repo
+        namespace: flux-system
+  releaseName: substrate-atelet
+  targetNamespace: ate-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    preview:
+      - PerTemplateSnapshotLocation
+      - GoldenEgressPolicy
+    objectStore:
+      backend: s3
+      endpoint: http://versitygw.versitygw.svc.cluster.local:7070
+      region: homelab
+      pathStyle: true
+      credentialsSecret: substrate-s3-credentials
+    atelet:
+      nodeSelector:
+        kubernetes.io/hostname: ctrl-03

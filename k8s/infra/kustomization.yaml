@@ -29,6 +29,7 @@ resources:
   - ./netbird
   - ./netbird-router
   - ./node-feature-discovery
+  - ./podcertificate-controller-system
   - ./openebs
   - ./reloader
   - ./tekton-operator

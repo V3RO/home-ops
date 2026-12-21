@@ -3,3 +3,6 @@ kind: Kustomization
 
 resources:
   - ./substrate-crds/ks.yaml
+  - ./substrate-identity/ks.yaml
+  - ./substrate-atelet/ks.yaml
+  - ./substrate/ks.yaml

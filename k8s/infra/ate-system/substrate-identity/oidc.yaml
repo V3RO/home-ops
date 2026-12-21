@@ -1,0 +1,71 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: kagent-oidc-password
+  namespace: kagent
+spec:
+  length: 32
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kagent-oidc-generated
+  namespace: kagent
+spec:
+  refreshPolicy: CreatedOnce
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: kagent-oidc-password
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: kagent-oidc-push
+  namespace: kagent
+spec:
+  refreshInterval: 1h
+  deletionPolicy: None
+  updatePolicy: IfNotExists
+  secretStoreRefs:
+    - name: bitwarden-app-secrets
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: kagent-oidc-generated
+  data:
+    - match:
+        secretKey: password
+        remoteRef:
+          remoteKey: authentik-kagent-client-secret
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kagent-oidc
+  namespace: kagent
+spec:
+  refreshPolicy: CreatedOnce
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-app-secrets
+  target:
+    template:
+      data:
+        client-id: kagent
+        client-secret: '{{ .client }}'
+        cookie-secret: '{{ .password | b64enc }}'
+  data:
+    - secretKey: client
+      remoteRef:
+        key: authentik-kagent-client-secret
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: kagent-oidc-password
