@@ -43,3 +43,22 @@ spec:
         - spiffe://cluster.local/ns/kagent/sa/kagent-controller
     atenetEgress:
       serviceDNSHostname: '*.kagent.svc'
+    # The API server's control plugin also needs to promote and release snapshots.
+    objectStorePlugin:
+      extraEnv:
+        - name: AWS_REGION
+          value: homelab
+        - name: AWS_ENDPOINT_URL
+          value: http://versitygw.versitygw.svc.cluster.local:7070
+        - name: AWS_S3_USE_PATH_STYLE
+          value: "true"
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: substrate-s3-credentials
+              key: AWS_ACCESS_KEY_ID
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: substrate-s3-credentials
+              key: AWS_SECRET_ACCESS_KEY
