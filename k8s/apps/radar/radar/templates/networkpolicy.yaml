@@ -45,7 +45,7 @@ spec:
               protocol: TCP
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: coder
+            io.kubernetes.pod.namespace: codeg
       toPorts:
         - ports:
             - port: "9280"

@@ -56,7 +56,6 @@ spec:
       - securo
       - opennutrition
       - homarr
-      - coder
       - radar
 
     ignoredIamAccounts: []

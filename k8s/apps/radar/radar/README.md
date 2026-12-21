@@ -11,7 +11,7 @@ namespace:
 - `radar-agents` is an internal, unauthenticated, read-only MCP instance for
   Coder agents: `http://radar-agents.radar.svc.cluster.local:9280/mcp-readonly`
   (streamable HTTP, no credentials). The CiliumNetworkPolicy only allows it
-  from the `coder` namespace.
+  from the `codeg` namespace.
 
 ## Prerequisites
 
