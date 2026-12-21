@@ -6,7 +6,7 @@ immich:
       containers:
         main:
           image:
-            tag: v3.3.3
+            tag: v4.0.0
           env:
             IMMICH_ALLOW_SETUP: false
             DB_HOSTNAME: immich-postgres-rw.immich.svc.cluster.local
@@ -87,7 +87,7 @@ immich:
           main:
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
-              tag: v2.7.5-openvino
+              tag: v4.0.0-openvino
             env:
               MACHINE_LEARNING_WORKER_TIMEOUT: "300"
               MACHINE_LEARNING_MODEL_REVISION: "v2"
