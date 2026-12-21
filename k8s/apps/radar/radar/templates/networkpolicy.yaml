@@ -48,9 +48,6 @@ spec:
             io.kubernetes.pod.namespace: codeg
         - matchLabels:
             io.kubernetes.pod.namespace: agentgateway-system
-            gateway.networking.k8s.io/gateway-name: mcp-gateway
-        - matchLabels:
-            io.kubernetes.pod.namespace: agentgateway-system
             gateway.networking.k8s.io/gateway-name: agent-gateway
       toPorts:
         - ports:

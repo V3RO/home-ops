@@ -4,10 +4,9 @@ kind: Kustomization
 resources:
   - ./agentgateway-crds/ks.yaml
   - ./agentgateway/ks.yaml
-  - ./ai-gateway/ks.yaml
-  - ./mcp-gateway/ks.yaml
   - ./mcp-unifi/ks.yaml
   - ./mcp-grafana/ks.yaml
   - ./ai-deepseek/ks.yaml
   - ./mcp-radar/ks.yaml
   - ./gateway/ks.yaml
+  - ./ui-route/ks.yaml

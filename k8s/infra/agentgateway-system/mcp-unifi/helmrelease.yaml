@@ -56,7 +56,7 @@ spec:
         - name: MCP_UNIFI_AUTH_TOKEN_FILE
           value: /etc/mcp-caller/password
         - name: MCP_UNIFI_CLIENT_ID
-          value: mcp-gateway
+          value: agent-gateway
       extraVolumes:
         - name: config
           configMap:
@@ -76,12 +76,8 @@ spec:
         ingressRules:
           - from:
               - podSelector:
-                  matchExpressions:
-                    - key: gateway.networking.k8s.io/gateway-name
-                      operator: In
-                      values:
-                        - mcp-gateway
-                        - agent-gateway
+                  matchLabels:
+                    gateway.networking.k8s.io/gateway-name: agent-gateway
             ports:
               - port: 3714
                 protocol: TCP

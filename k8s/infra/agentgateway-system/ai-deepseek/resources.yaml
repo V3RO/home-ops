@@ -34,7 +34,6 @@ metadata:
   name: deepseek
 spec:
   parentRefs:
-    - name: ai-gateway
     - name: agent-gateway
       sectionName: ai
   rules:
