@@ -1,0 +1,18 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: kagent
+  namespace: {{ .Release.Namespace }}
+spec:
+  cluster:
+    name: kagent-postgres
+  name: kagent
+  owner: kagent
+  databaseReclaimPolicy: retain
+  permissions:
+    # NOINHERIT logins must connect before the clients can SET ROLE.
+    connect:
+      - name: kagent_owner_user
+      - name: kagent_readwrite_user
+      - name: substrate_owner_user
+      - name: substrate_readwrite_user
