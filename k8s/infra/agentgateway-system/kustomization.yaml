@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./agentgateway-crds/ks.yaml
   - ./agentgateway/ks.yaml
+  - ./ai-gateway/ks.yaml

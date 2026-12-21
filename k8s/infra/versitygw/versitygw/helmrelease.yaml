@@ -57,6 +57,7 @@ spec:
       - opennutrition
       - homarr
       - radar
+      - kagent
 
     ignoredIamAccounts: []
     ignoredBuckets: []
@@ -78,6 +79,8 @@ spec:
         bucket: tempo
       - name: thanos
         bucket: thanos
+      - name: kagent-snapshots
+        bucket: kagent-snapshots
 
     versitygw:
       image:

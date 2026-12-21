@@ -8,6 +8,7 @@ resources:
   - ./sources/ks.yaml
   - ./agentgateway-system
   - ./argocd
+  - ./ate-system
   - ./authentik
   - ./cert-manager
   - ./cnpg
@@ -19,6 +20,7 @@ resources:
   - ./intel
   - ./istio-ingress-internal
   - ./istio-system
+  - ./kagent
   - ./kgateway-external
   - ./kgateway-system
   - ./kube-system

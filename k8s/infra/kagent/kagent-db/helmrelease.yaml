@@ -1,0 +1,44 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kagent-db
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 5m
+  chart:
+    spec:
+      chart: ./k8s/infra/kagent/kagent-db
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: kagent-db
+  targetNamespace: kagent
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Cluster
+              name: kagent-postgres
+            patch: |
+              - op: add
+                path: /spec/managed/roles/-
+                value: {name: kagent_owner_user, ensure: present, login: true, inherit: false, inRoles: [kagent_owner], passwordSecret: {name: kagent-owner-login}}
+              - op: add
+                path: /spec/managed/roles/-
+                value: {name: kagent_readwrite_user, ensure: present, login: true, inherit: false, inRoles: [kagent_readwrite], passwordSecret: {name: kagent-readwrite-login}}
+              - op: add
+                path: /spec/managed/roles/-
+                value: {name: substrate_owner_user, ensure: present, login: true, inherit: false, inRoles: [substrate_owner], passwordSecret: {name: substrate-owner-login}}
+              - op: add
+                path: /spec/managed/roles/-
+                value: {name: substrate_readwrite_user, ensure: present, login: true, inherit: false, inRoles: [substrate_readwrite], passwordSecret: {name: substrate-readwrite-login}}

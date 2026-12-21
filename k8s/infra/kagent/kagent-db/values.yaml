@@ -1,0 +1,26 @@
+home-ops-cnpg-cluster-chart:
+  nameOverride: kagent
+  backup:
+    schedule: '0 35 4 * * *'
+  cluster:
+    storage:
+      size: 10Gi
+      class: openebs-hostpath
+    postInitSQL:
+      - REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+      - CREATE ROLE kagent_owner NOLOGIN;
+      - CREATE ROLE kagent_readwrite NOLOGIN;
+      - CREATE SCHEMA kagent AUTHORIZATION kagent_owner;
+      - GRANT USAGE ON SCHEMA kagent TO kagent_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE kagent_owner IN SCHEMA kagent GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kagent_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE kagent_owner IN SCHEMA kagent GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO kagent_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE kagent_owner IN SCHEMA kagent GRANT EXECUTE ON ROUTINES TO kagent_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE kagent_owner IN SCHEMA kagent GRANT USAGE ON TYPES TO kagent_readwrite;
+      - CREATE ROLE substrate_owner NOLOGIN;
+      - CREATE ROLE substrate_readwrite NOLOGIN;
+      - CREATE SCHEMA substrate AUTHORIZATION substrate_owner;
+      - GRANT USAGE ON SCHEMA substrate TO substrate_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE substrate_owner IN SCHEMA substrate GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO substrate_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE substrate_owner IN SCHEMA substrate GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO substrate_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE substrate_owner IN SCHEMA substrate GRANT EXECUTE ON ROUTINES TO substrate_readwrite;
+      - ALTER DEFAULT PRIVILEGES FOR ROLE substrate_owner IN SCHEMA substrate GRANT USAGE ON TYPES TO substrate_readwrite;

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: kagent-db
+description: PostgreSQL cluster for kagent and substrate
+type: application
+version: 0.1.0
+dependencies:
+  - name: home-ops-cnpg-cluster-chart
+    version: 0.1.1
+    repository: oci://zot.schober.dev/charts
