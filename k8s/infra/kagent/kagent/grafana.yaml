@@ -7,5 +7,5 @@ spec:
   description: Read-only Grafana dashboards, alerts, metrics, logs and traces
   protocol: STREAMABLE_HTTP
   url: http://mcp-gateway.agentgateway-system.svc.cluster.local:8080/mcp/grafana
-  timeout: 30s
+  timeout: 60s
   sseReadTimeout: 5m
