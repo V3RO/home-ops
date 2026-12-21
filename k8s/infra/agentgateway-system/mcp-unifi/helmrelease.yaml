@@ -1,0 +1,90 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mcp-unifi
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 10m
+  chart:
+    spec:
+      chart: ./k8s/infra/agentgateway-system/mcp-unifi
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: mcp-unifi
+  targetNamespace: agentgateway-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: mcp-unifi
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false
+              - op: add
+                path: /metadata/annotations
+                value:
+                  reloader.stakater.com/auto: "true"
+  values:
+    mcp-unifi:
+      unifi:
+        host: '192.168.1.1'
+        verifySSL: true
+        stubMode: false
+      modulesEnabled: network
+      readOnly: true
+      existingSecret: mcp-unifi-api
+      auth:
+        required: true
+      extraEnv:
+        - name: UNIFI_PINNED_CERT
+          value: /etc/mcp-unifi/controller.pem
+        - name: MCP_UNIFI_POLICY_FILE
+          value: /etc/mcp-unifi/policy.yaml
+        - name: MCP_UNIFI_AUTH_TOKEN_FILE
+          value: /etc/mcp-caller/password
+        - name: MCP_UNIFI_CLIENT_ID
+          value: mcp-gateway
+      extraVolumes:
+        - name: config
+          configMap:
+            name: mcp-unifi-config
+        - name: caller
+          secret:
+            secretName: mcp-unifi-caller
+      extraVolumeMounts:
+        - name: config
+          mountPath: /etc/mcp-unifi
+          readOnly: true
+        - name: caller
+          mountPath: /etc/mcp-caller
+          readOnly: true
+      networkPolicy:
+        enabled: true
+        ingressRules:
+          - from:
+              - podSelector:
+                  matchLabels:
+                    gateway.networking.k8s.io/gateway-name: mcp-gateway
+            ports:
+              - port: 3714
+                protocol: TCP
+        egressRules:
+          - to:
+              - ipBlock:
+                  cidr: 192.168.1.1/32
+            ports:
+              - port: 443
+                protocol: TCP

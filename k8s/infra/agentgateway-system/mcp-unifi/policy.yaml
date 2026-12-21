@@ -1,0 +1,7 @@
+default:
+  max_risk: low
+  allow:
+    - get_site_health
+    - get_gateway_stats
+    - get_wan_status
+    - get_speedtest_results

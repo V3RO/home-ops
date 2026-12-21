@@ -1,0 +1,95 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mcp-unifi-api
+  namespace: agentgateway-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-app-secrets
+  data:
+    - secretKey: UNIFI_API_KEY
+      remoteRef:
+        key: mcp-unifi-token
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: mcp-unifi-caller
+  namespace: agentgateway-system
+spec:
+  length: 48
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mcp-unifi-caller
+  namespace: agentgateway-system
+spec:
+  refreshPolicy: CreatedOnce
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: mcp-unifi-caller
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: unifi
+  namespace: agentgateway-system
+spec:
+  mcp:
+    prefixMode: Never
+    targets:
+      - name: unifi
+        static:
+          host: mcp-unifi.agentgateway-system.svc.cluster.local
+          port: 3714
+          protocol: StreamableHTTP
+          path: /mcp
+          # Only the MCP caller token goes to the gateway.
+          policies:
+            auth:
+              secretRef:
+                name: mcp-unifi-caller
+                key: password
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: unifi
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - name: mcp-gateway
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp/unifi
+      timeouts:
+        request: 0s
+        backendRequest: 0s
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: unifi
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-unifi
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: unifi
+  traffic:
+    hostRewrite:
+      mode: Auto

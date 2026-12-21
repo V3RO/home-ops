@@ -7,3 +7,4 @@ resources:
   - ./ai-gateway/ks.yaml
   - ./mcp-gateway/ks.yaml
   - ./grafana-mcp/ks.yaml
+  - ./mcp-unifi/ks.yaml

@@ -1,0 +1,11 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: unifi
+  namespace: kagent
+spec:
+  description: Read-only UniFi Network site and WAN health
+  protocol: STREAMABLE_HTTP
+  url: http://mcp-gateway.agentgateway-system.svc.cluster.local:8080/mcp/unifi
+  timeout: 60s
+  sseReadTimeout: 5m

@@ -1,0 +1,8 @@
+apiVersion: v2
+name: mcp-unifi
+version: 0.1.0
+type: application
+dependencies:
+  - name: mcp-unifi
+    repository: https://pete-builds.github.io/mcp-unifi/
+    version: 0.3.5
