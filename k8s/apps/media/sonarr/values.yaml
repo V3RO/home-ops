@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/linuxserver/sonarr
-  tag: "4.0.20"
+  tag: "develop-5.0.0.3190-ls218"
   pullPolicy: IfNotPresent
 
 env:
@@ -11,7 +11,9 @@ env:
 proxy:
   HTTP_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
   HTTPS_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
-  NO_PROXY: "localhost,127.0.0.1,.svc.cluster.local,.cluster.local"
+  # Keep OIDC discovery/token calls off the VPN proxy: auth.schober.dev is the
+  # issuer and the backchannel must reach it directly.
+  NO_PROXY: "localhost,127.0.0.1,.svc.cluster.local,.cluster.local,auth.schober.dev,sonarr.schober.dev"
 
 service:
   port: 80
