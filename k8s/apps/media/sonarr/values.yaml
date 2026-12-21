@@ -53,32 +53,6 @@ app:
     sectionName: https
   backendServiceName: sonarr
   servicePort: 80
-  authentik:
-    enabled: true
-    outpostService:
-      name: ak-outpost-proxy
-      namespace: authentik
-      port: 9000
-    extAuth:
-      pathPrefix: /outpost.goauthentik.io/auth/envoy
-      headersToForward:
-        - cookie
-      headersToBackend:
-        - set-cookie
-        - x-authentik-username
-        - x-authentik-groups
-        - x-authentik-entitlements
-        - x-authentik-email
-        - x-authentik-name
-        - x-authentik-uid
-        - x-authentik-jwt
-        - x-authentik-meta-jwks
-        - x-authentik-meta-outpost
-        - x-authentik-meta-provider
-        - x-authentik-meta-app
-        - x-authentik-meta-version
-      headersToClientOnSuccess:
-        - cookie
 
 externalSecret:
   enabled: true
@@ -89,3 +63,22 @@ externalSecret:
   keys:
     apiKey: sonarr-api-key
     cnpgPassword: sonarr-db-secret
+    oidcClientSecret: authentik-sonarr-client-secret
+
+# Sonarr v5 reads its complete OIDC configuration from these values through
+# SONARR__AUTH__* environment variables.
+oidc:
+  authority: https://auth.schober.dev/application/o/sonarr/
+  clientId: sonarr
+  userIdentifier: mario@schober.dev
+  providerName: Authentik
+
+# Forwarded headers (X-Forwarded-Proto) are only trusted from these networks.
+# The internal gateway pod lives in the pod CIDR; without this Sonarr builds an
+# http:// redirect_uri and Authentik's strict redirect match rejects it.
+trustedNetworks: 10.244.0.0/16
+
+# Needed because the media namespace has a default-deny egress policy and OIDC
+# discovery must reach auth.schober.dev on TCP 443.
+networkPolicy:
+  enabled: true

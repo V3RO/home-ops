@@ -15,18 +15,6 @@ spec:
       sectionName: {{ . }}
       {{- end }}
   rules:
-    - name: auth-callback
-      backendRefs:
-        - group: ""
-          kind: Service
-          name: {{ .Values.app.authentik.outpostService.name }}
-          namespace: {{ .Values.app.authentik.outpostService.namespace }}
-          port: {{ .Values.app.authentik.outpostService.port }}
-          weight: 1
-      matches:
-        - path:
-            type: PathPrefix
-            value: /outpost.goauthentik.io
     - name: app
       backendRefs:
         - group: ""

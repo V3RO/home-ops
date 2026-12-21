@@ -120,6 +120,11 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: chaptarrClientSecret
+          - name: AUTHENTIK_SONARR_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: authentik-secret
+                key: sonarrClientSecret
           - name: AUTHENTIK_RENOVATE_CLIENT_SECRET
             valueFrom:
               secretKeyRef:
@@ -343,9 +348,22 @@ spec:
             access: user
           - name: sonarr
             provider:
+              kind: oauth2
               name: Sonarr
-              externalHost: https://sonarr.schober.dev
-              mode: forward_single
+              clientId: sonarr
+              clientSecretEnv: AUTHENTIK_SONARR_CLIENT_SECRET
+              grantTypes:
+                - authorization_code
+                - refresh_token
+              includeGroups: true
+              # Sonarr only accepts the configured user by verified email or sub;
+              # authentik's default email scope reports email_verified: false.
+              assertEmailVerified: true
+              redirectUris:
+                - url: https://sonarr.schober.dev/signin-oidc
+                  matchingMode: strict
+                - url: https://sonarr.schober.dev/signout-callback-oidc
+                  matchingMode: strict
             application:
               name: Sonarr
               slug: sonarr
@@ -923,6 +941,7 @@ spec:
         netbirdClientSecret: authentik-netbird-client-secret
         quiClientSecret: authentik-qui-client-secret
         chaptarrClientSecret: authentik-chaptarr-client-secret
+        sonarrClientSecret: authentik-sonarr-client-secret
         renovateClientSecret: authentik-renovate-client-secret
         securoClientSecret: authentik-securo-client-secret
         papraClientSecret: authentik-papra-client-secret

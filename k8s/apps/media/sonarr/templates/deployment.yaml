@@ -33,6 +33,28 @@ spec:
                 secretKeyRef:
                   name: sonarr-secret
                   key: apiKey
+            # Sonarr parses the method with a case-sensitive Enum.TryParse.
+            - name: SONARR__AUTH__METHOD
+              value: "Oidc"
+            - name: SONARR__AUTH__REQUIRED
+              value: "Enabled"
+            # The OIDC user must match by verified email (the Authentik provider
+            # asserts email_verified) or sub; this is a single-user deployment.
+            - name: SONARR__AUTH__OIDCAUTHORITY
+              value: {{ .Values.oidc.authority | quote }}
+            - name: SONARR__AUTH__OIDCCLIENTID
+              value: {{ .Values.oidc.clientId | quote }}
+            - name: SONARR__AUTH__OIDCCLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sonarr-secret
+                  key: oidcClientSecret
+            - name: SONARR__AUTH__OIDCUSERIDENTIFIER
+              value: {{ .Values.oidc.userIdentifier | quote }}
+            - name: SONARR__AUTH__OIDCPROVIDERNAME
+              value: {{ .Values.oidc.providerName | quote }}
+            - name: SONARR__SERVER__TRUSTEDNETWORKS
+              value: {{ .Values.trustedNetworks | quote }}
             - name: SONARR__POSTGRES__HOST
               value: "{{ .Values.postgres.clusterName }}-rw.{{ .Release.Namespace }}.svc.cluster.local"
             - name: SONARR__POSTGRES__PORT
@@ -61,34 +83,6 @@ spec:
               value: {{ .Values.proxy.HTTPS_PROXY | quote }}
             - name: no_proxy
               value: {{ .Values.proxy.NO_PROXY | quote }}
-            {{- end }}
-          {{- if .Values.app.authentik.enabled }}
-          lifecycle:
-            postStart:
-              exec:
-                command:
-                  - /bin/sh
-                  - -c
-                  - |
-                    file=/config/config.xml
-                    i=0
-                    while [ $i -lt 60 ]; do
-                      if [ -f "$file" ]; then
-                        if grep -q '<AuthenticationMethod>External</AuthenticationMethod>' "$file"; then
-                          exit 0
-                        fi
-                        if grep -q '<AuthenticationMethod>' "$file"; then
-                          sed -i 's|<AuthenticationMethod>[^<]*</AuthenticationMethod>|<AuthenticationMethod>External</AuthenticationMethod>|g' "$file"
-                        elif grep -q '</Config>' "$file"; then
-                          sed -i '/<\/Config>/i\\  <AuthenticationMethod>External</AuthenticationMethod>' "$file"
-                        fi
-                        if grep -q '<AuthenticationMethod>External</AuthenticationMethod>' "$file"; then
-                          exit 0
-                        fi
-                      fi
-                      i=$((i + 1))
-                      sleep 2
-                    done
             {{- end }}
           ports:
             - name: http
