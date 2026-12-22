@@ -67,3 +67,23 @@ tests:
       - eval_time: 16m
         alertname: GatewayTraceExportSilent
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'kube_httproute_accepted{namespace="agentgateway-system",route="radar",gateway="agent-gateway",listener="mcp"}'
+        values: '1 1 1'
+      - series: 'kube_httproute_resolved{namespace="agentgateway-system",route="radar",gateway="agent-gateway",listener="mcp"}'
+        values: '1 1 0'
+      - series: 'kube_gateway_programmed{namespace="agentgateway-system",gateway="agent-gateway"}'
+        values: '1 0 1'
+    promql_expr_test:
+      - expr: 'mesh:route_ready == 1'
+        eval_time: 0m
+        exp_samples:
+          - labels: 'mesh:route_ready{namespace="agentgateway-system",route="radar",gateway="agent-gateway",listener="mcp"}'
+            value: 1
+      - expr: 'mesh:route_ready == 1'
+        eval_time: 1m
+        exp_samples: []
+      - expr: 'mesh:route_ready == 1'
+        eval_time: 2m
+        exp_samples: []

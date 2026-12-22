@@ -3,7 +3,14 @@ groups:
     interval: 1m
     rules:
       - record: mesh:route_ready
-        expr: max by(namespace,route,gateway,listener) (kube_httproute_accepted * kube_httproute_resolved * kube_httproute_programmed)
+        # Agentgateway reports Programmed on the Gateway, not each HTTPRoute.
+        expr: |
+          max by(namespace,route,gateway,listener) (
+            (kube_httproute_accepted{gateway!="agent-gateway"} * kube_httproute_resolved * kube_httproute_programmed)
+            or
+            ((kube_httproute_accepted{gateway="agent-gateway"} * kube_httproute_resolved)
+              * on(gateway) group_left() max by(gateway) (kube_gateway_programmed{namespace="agentgateway-system",gateway="agent-gateway"}))
+          )
       - record: mesh:https_requests:rate5m
         expr: sum by(service) (rate(envoy_http_downstream_rq_xx{job="prometheus.scrape.pods",service=~"internal-gateway|kgateway-external",envoy_http_conn_manager_prefix=~"https_.*"}[5m]))
       - record: mesh:https_5xx:rate5m
