@@ -147,6 +147,7 @@ spec:
           pod-security.kubernetes.io/warn: privileged
       - name: longhorn-system
         labels:
+          istio.io/dataplane-mode: none
           pod-security.kubernetes.io/enforce: privileged
           pod-security.kubernetes.io/audit: privileged
           pod-security.kubernetes.io/warn: privileged
