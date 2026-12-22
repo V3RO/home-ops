@@ -27,3 +27,11 @@ apiVersion: v1alpha1
 kind: Layer2VIPConfig
 name: 10.1.40.10
 link: eno2
+---
+# Canary: trade additional GC work for a smaller API server heap.
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+extraArgs:
+  profiling: "true"
+env:
+  GOGC: "70"
