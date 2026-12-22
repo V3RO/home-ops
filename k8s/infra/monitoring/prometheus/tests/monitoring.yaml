@@ -72,18 +72,16 @@ tests:
               description: 'Inspect Prometheus rejection and Tempo remote write logs.'
 
   # Persistent trace queue: capacity metric missing while up fires the
-  # unavailable alert; it clears once the metric appears. PVC volume stats
-  # cross 75% for the disk alert; a failed enqueue fires immediately.
+  # unavailable alert; it clears once the metric appears. Pod-local emptyDir
+  # usage crosses 75% for the disk alert; a failed enqueue fires immediately.
   - interval: 1m
     input_series:
       - series: 'up{job="alloy",instance="gw",pod="alloy-0"}'
         values: '1x25'
       - series: 'otelcol_exporter_queue_capacity{job="alloy",instance="gw",data_type="traces",component_id="otelcol.exporter.otlp.default"}'
         values: '0x12 268435456x12'
-      - series: 'kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim="alloy-trace-queue"}'
-        values: '80x12 20x12'
-      - series: 'kubelet_volume_stats_capacity_bytes{namespace="monitoring",persistentvolumeclaim="alloy-trace-queue"}'
-        values: '100x25'
+      - series: 'homelab_alloy_trace_queue_used_bytes{job="storage-summary",node="ctrl-01"}'
+        values: '838860800x12 209715200x12'
       - series: 'otelcol_exporter_enqueue_failed_spans_total{job="alloy",pod="alloy-0"}'
         values: '0x5 1x18'
     alert_rule_test:
@@ -111,7 +109,7 @@ tests:
               service: alloy
             exp_annotations:
               summary: 'Alloy trace queue volume over 75% used'
-              description: 'Check Tempo connectivity, pending exports and bbolt disk usage before expanding the PVC.'
+              description: 'Check Tempo connectivity, pending exports and bbolt disk usage in the 1 GiB emptyDir.'
       - eval_time: 15m
         alertname: AlloyTraceQueueUnavailable
         exp_alerts: []
@@ -129,7 +127,7 @@ tests:
               pod: alloy-0
             exp_annotations:
               summary: 'Alloy could not enqueue spans on alloy-0'
-              description: 'Check queue capacity and Longhorn write errors. Upstream retries may be needed.'
+              description: 'Check queue capacity and node disk write errors. Upstream retries may be needed.'
 
   # WAL corruption found at replay on startup: non-zero counter while uptime
   # <1h fires immediately; a flat counter is ignored afterwards; a later

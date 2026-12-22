@@ -25,7 +25,7 @@ spec:
     alloy:
       controller:
         type: "deployment"
-        # Stop the old replica first; bbolt also serializes access during termination.
+        # Stop the old gateway before replacing its pod-local trace queue.
         replicas: 1
         updateStrategy:
           type: RollingUpdate
@@ -34,8 +34,8 @@ spec:
         volumes:
           extra:
             - name: trace-queue
-              persistentVolumeClaim:
-                claimName: alloy-trace-queue
+              emptyDir:
+                sizeLimit: 1Gi
       alloy:
         # otelcol.storage.file is public preview in Alloy 1.23.
         stabilityLevel: public-preview
@@ -43,8 +43,6 @@ spec:
           extra:
             - name: trace-queue
               mountPath: /var/lib/alloy-queue
-              # Keep the damaged bbolt queue at the PVC root intact for recovery.
-              subPath: queue-v2
         extraPorts:
           - name: grpc-otlp
             port: 4317
@@ -62,8 +60,10 @@ spec:
           requests:
             cpu: 100m
             memory: 1Gi
+            ephemeral-storage: 1Gi
           limits:
             memory: 2Gi
+            ephemeral-storage: 2Gi
         configMap:
           content: |
             // Prometheus remote write to local Prometheus
@@ -85,7 +85,7 @@ spec:
               }
             }
 
-            // Do not fall back to ephemeral storage if the volume isn't mounted.
+            // The mounted queue survives container restarts, not pod replacement.
             otelcol.storage.file "trace_queue" {
               directory        = "/var/lib/alloy-queue"
               create_directory = false

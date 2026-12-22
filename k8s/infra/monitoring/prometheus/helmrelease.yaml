@@ -195,8 +195,16 @@ spec:
                   count = sum(o['spec']['nodeID'] == node and o['spec']['orphanType'] == 'replica' for o in orphans)
                   yield f'homelab_longhorn_orphans{{node="{node}"}} {count}'
                   try:
-                      runtime = get(f'/api/v1/nodes/{node}/proxy/stats/summary')['node']['runtime']
+                      summary = get(f'/api/v1/nodes/{node}/proxy/stats/summary')
+                      runtime = summary['node']['runtime']
                       yield f'homelab_runtime_image_fs_used_bytes{{node="{node}"}} {runtime["imageFs"]["usedBytes"]}'
+                      for pod in summary.get('pods', []):
+                          ref = pod['podRef']
+                          if ref['namespace'] != 'monitoring' or not ref['name'].startswith('alloy-'):
+                              continue
+                          for volume in pod.get('volume') or []:
+                              if volume['name'] == 'trace-queue' and 'usedBytes' in volume and not volume.get('pvcRef'):
+                                  yield f'homelab_alloy_trace_queue_used_bytes{{node="{node}"}} {volume["usedBytes"]}'
                   except (OSError, KeyError, ValueError):
                       continue  # A down node must not hide the remaining nodes' metrics.
               for item in get('/api/v1/persistentvolumes')['items']:

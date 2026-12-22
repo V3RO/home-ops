@@ -856,8 +856,8 @@
             "type": "prometheus",
             "uid": "PBFA97CFB590B2093"
           },
-          "expr": "max(kubelet_volume_stats_used_bytes{namespace=\"monitoring\",persistentvolumeclaim=\"alloy-trace-queue\"} / kubelet_volume_stats_capacity_bytes{namespace=\"monitoring\",persistentvolumeclaim=\"alloy-trace-queue\"})",
-          "legendFormat": "Used / capacity"
+          "expr": "max(homelab_alloy_trace_queue_used_bytes{job=\"storage-summary\"}) / 1073741824",
+          "legendFormat": "Used / 1 GiB emptyDir limit"
         }
       ],
       "fieldConfig": {

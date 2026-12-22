@@ -201,13 +201,14 @@ groups:
           summary: 'Alloy trace queue metrics missing on {{ $labels.pod }}'
           description: 'Check the OTLP exporter and file storage component after upgrades.'
       - alert: AlloyTraceQueueDiskHigh
+        # emptyDir capacityBytes reports the backing filesystem, not the 1 GiB sizeLimit.
         expr: |
-          max(kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim="alloy-trace-queue"} / kubelet_volume_stats_capacity_bytes{namespace="monitoring",persistentvolumeclaim="alloy-trace-queue"}) > 0.75
+          max(homelab_alloy_trace_queue_used_bytes{job="storage-summary"}) / 1073741824 > 0.75
         for: 10m
         labels: {severity: warning, component: monitoring, service: alloy}
         annotations:
           summary: 'Alloy trace queue volume over 75% used'
-          description: 'Check Tempo connectivity, pending exports and bbolt disk usage before expanding the PVC.'
+          description: 'Check Tempo connectivity, pending exports and bbolt disk usage in the 1 GiB emptyDir.'
       - alert: AlloyTraceQueueEnqueueFailed
         expr: |
           sum by(pod) (increase(otelcol_exporter_enqueue_failed_spans_total{job="alloy"}[10m])) > 0
@@ -215,7 +216,7 @@ groups:
         labels: {severity: warning, component: monitoring, service: alloy}
         annotations:
           summary: 'Alloy could not enqueue spans on {{ $labels.pod }}'
-          description: 'Check queue capacity and Longhorn write errors. Upstream retries may be needed.'
+          description: 'Check queue capacity and node disk write errors. Upstream retries may be needed.'
       - alert: AlloyReceiverFailedSpans
         expr: |
           sum by(pod) (increase(otelcol_receiver_failed_spans_total{job="alloy"}[10m])) > 0
