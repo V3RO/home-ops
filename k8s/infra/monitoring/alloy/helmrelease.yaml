@@ -43,6 +43,8 @@ spec:
           extra:
             - name: trace-queue
               mountPath: /var/lib/alloy-queue
+              # Keep the damaged bbolt queue at the PVC root intact for recovery.
+              subPath: queue-v2
         extraPorts:
           - name: grpc-otlp
             port: 4317
