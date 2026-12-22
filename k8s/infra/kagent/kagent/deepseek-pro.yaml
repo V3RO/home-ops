@@ -1,0 +1,12 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: deepseek-v4-pro
+  namespace: kagent
+spec:
+  provider: OpenAI
+  model: deepseek-v4-pro
+  stream: true
+  openAI:
+    baseUrl: http://agent-gateway.agentgateway-system.svc:8080/v1
+    apiFormat: chatCompletions

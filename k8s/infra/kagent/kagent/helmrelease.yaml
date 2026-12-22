@@ -73,7 +73,7 @@ spec:
     providers:
       default: openAI
       openAI:
-        model: deepseek-v4-pro
+        model: deepseek-v4-flash
         apiKeySecretRef: ""
         apiKeySecretKey: ""
         config:

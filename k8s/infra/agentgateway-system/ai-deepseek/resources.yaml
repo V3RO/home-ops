@@ -13,16 +13,30 @@ spec:
         key: opencode-deepseek-api-key
 ---
 apiVersion: agentgateway.dev/v1alpha1
-kind: AgentgatewayBackend
+kind: AgentgatewayModel
 metadata:
-  name: deepseek
+  name: deepseek-v4-flash
 spec:
-  ai:
-    provider:
-      host: api.deepseek.com
-      port: 443
-      openai:
-        model: deepseek-v4-pro
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: deepseek
+  provider: Deepseek
+  policies:
+    auth:
+      secretRef:
+        name: deepseek
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: deepseek-v4-pro
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: deepseek
+  provider: Deepseek
   policies:
     auth:
       secretRef:
@@ -39,12 +53,29 @@ spec:
   rules:
     - matches:
         - path:
-            type: Exact
-            value: /v1/chat/completions
+            type: PathPrefix
+            value: /
           method: POST
       timeouts:
         request: 600s
       backendRefs:
         - group: agentgateway.dev
-          kind: AgentgatewayBackend
-          name: deepseek
+          kind: AgentgatewayModel
+          name: "*"
+---
+# Model routing consumes the prefix; keep the original exact endpoint restriction.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: deepseek-chat
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: deepseek
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - 'request.path == "/v1/chat/completions"'
