@@ -64,6 +64,10 @@ spec:
           prometheus:
             enabled: true
       pilot:
+        resources:
+          requests:
+            cpu: 500m
+            memory: 512Mi
         env:
           PILOT_ENABLE_TELEMETRY: "true"
 

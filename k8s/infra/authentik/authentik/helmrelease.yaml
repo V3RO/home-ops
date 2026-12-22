@@ -216,9 +216,9 @@ spec:
           secretName: authentik-secret
 
       server:
-        replicas: 3
+        replicas: 2
       worker:
-        replicas: 3
+        replicas: 2
 
       postgresql:
         enabled: false

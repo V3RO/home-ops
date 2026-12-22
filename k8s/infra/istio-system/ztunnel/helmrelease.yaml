@@ -30,4 +30,8 @@ spec:
       namespace: flux-system
   values:
     hub: docker.io/istio
+    resources:
+      requests:
+        cpu: 200m
+        memory: 192Mi
 

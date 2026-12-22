@@ -99,8 +99,8 @@ minecraft:
       
 
   jvm:
-    initMemory: 6G
-    maxMemory: 9G
+    initMemory: 3G
+    maxMemory: 6G
     useAikarFlags: true
 
   auth:
@@ -122,10 +122,10 @@ minecraft:
   resources:
     requests:
       cpu: "1"
-      memory: 8Gi
+      memory: 5Gi
     limits:
       cpu: "4"
-      memory: 10Gi
+      memory: 8Gi
 
   metrics:
     enabled: true
