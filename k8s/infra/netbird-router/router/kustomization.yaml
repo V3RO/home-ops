@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./deployment.yaml
   - ./external-secret.yaml
+  - ./pvc.yaml

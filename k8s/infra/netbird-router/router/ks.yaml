@@ -15,6 +15,7 @@ spec:
   prune: true
   dependsOn:
     - name: namespaces
+    - name: longhorn
     - name: external-secrets-config
     # The router must be able to reach the control plane it enrolls against
     - name: netbird

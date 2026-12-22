@@ -98,4 +98,5 @@ spec:
             path: /dev/net/tun
             type: CharDevice
         - name: state
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: netbird-router-state

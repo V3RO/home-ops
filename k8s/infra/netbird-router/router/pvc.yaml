@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: netbird-router-state
+  namespace: netbird-router
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  # Client identity (WireGuard key, profile, state.json) is ~20KiB. Longhorn
+  # keeps it reattachable on a survivor node; Recreate keeps a single writer.
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
