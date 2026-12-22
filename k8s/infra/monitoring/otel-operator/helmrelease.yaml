@@ -6,14 +6,9 @@ metadata:
 spec:
   interval: 5m
   timeout: 10m
-  chart:
-    spec:
-      chart: ./k8s/infra/monitoring/otel-operator
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: Revision
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-otel-operator
   releaseName: otel-operator
   targetNamespace: monitoring
   install:

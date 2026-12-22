@@ -6,14 +6,9 @@ metadata:
 spec:
   interval: 5m
   timeout: 10m
-  chart:
-    spec:
-      chart: ./k8s/infra/kube-system/cilium
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: Revision
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-cilium
   releaseName: cilium
   targetNamespace: kube-system
   install:

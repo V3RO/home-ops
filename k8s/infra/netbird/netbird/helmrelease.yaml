@@ -6,14 +6,9 @@ metadata:
 spec:
   interval: 30m
   timeout: 10m
-  chart:
-    spec:
-      chart: ./k8s/infra/netbird/netbird
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: Revision
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-netbird
   releaseName: netbird
   targetNamespace: netbird
   install:

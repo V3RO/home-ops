@@ -6,14 +6,9 @@ metadata:
 spec:
   interval: 5m
   timeout: 10m
-  chart:
-    spec:
-      chart: ./k8s/infra/monitoring/alloy-agent
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: Revision
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-alloy-agent
   releaseName: alloy-agent
   targetNamespace: monitoring
   install:

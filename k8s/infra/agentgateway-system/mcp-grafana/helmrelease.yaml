@@ -6,14 +6,9 @@ metadata:
 spec:
   interval: 5m
   timeout: 10m
-  chart:
-    spec:
-      chart: ./k8s/infra/agentgateway-system/mcp-grafana
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: Revision
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-grafana-mcp
   releaseName: grafana-mcp
   targetNamespace: agentgateway-system
   install:

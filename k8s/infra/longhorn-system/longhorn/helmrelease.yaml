@@ -6,14 +6,9 @@ metadata:
 spec:
   interval: 5m
   timeout: 15m
-  chart:
-    spec:
-      chart: ./k8s/infra/longhorn-system/longhorn
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: Revision
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-longhorn
   releaseName: longhorn
   targetNamespace: longhorn-system
   install:

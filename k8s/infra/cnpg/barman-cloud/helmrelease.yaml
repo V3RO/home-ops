@@ -6,14 +6,9 @@ metadata:
 spec:
   interval: 5m
   timeout: 5m
-  chart:
-    spec:
-      chart: ./k8s/infra/cnpg/barman-cloud
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: Revision
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-barman-cloud
   releaseName: barman-cloud
   targetNamespace: cnpg
   install:
