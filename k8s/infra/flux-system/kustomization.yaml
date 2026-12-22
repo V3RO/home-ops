@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - flux-operator/ks.yaml
   - zot-repository/ks.yaml
+  - chart-sources/ks.yaml

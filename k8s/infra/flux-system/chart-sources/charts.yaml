@@ -1,0 +1,75 @@
+# Generate upstream sources from Chart.yaml pins and compose each wrapper with its subcharts.
+# Share sources by repository and version; reuse the authenticated Zot source for existing helpers.
+# Do not gate bootstrap on all dependencies: Zot itself needs the namespaces chart.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: infra-charts
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 5m
+spec:
+  wait: false
+  inputsFrom:
+    - kind: ResourceSetInputProvider
+      name: infra-charts
+  resourcesTemplate: |-
+    <<- $deps := get inputs "dependencies" | default (list) >>
+    <<- $chart := trimPrefix "wrapper-" inputs.name >>
+    <<- range $dep := $deps >>
+    <<- $repo := printf "infra-%s" ($dep.repository | sha256sum | trunc 12) >>
+    <<- if eq $dep.repository "oci://zot.schober.dev/charts" >>
+    <<- $repo = "zot" >>
+    <<- else >>
+    ---
+    apiVersion: source.toolkit.fluxcd.io/v1
+    kind: HelmRepository
+    metadata:
+      name: << $repo >>
+      namespace: flux-system
+    spec:
+      interval: 1h
+      url: << $dep.repository | quote >>
+      <<- if hasPrefix "oci://" $dep.repository >>
+      type: oci
+      <<- end >>
+    <<- end >>
+    ---
+    apiVersion: source.toolkit.fluxcd.io/v1
+    kind: HelmChart
+    metadata:
+      name: dep-<< $dep.name >>-<< printf "%s:%s" $dep.repository $dep.version | sha256sum | trunc 12 >>
+      namespace: flux-system
+    spec:
+      chart: << $dep.name | quote >>
+      version: << $dep.version | quote >>
+      interval: 1h
+      sourceRef:
+        kind: HelmRepository
+        name: << $repo >>
+    <<- end >>
+    ---
+    apiVersion: source.extensions.fluxcd.io/v1beta1
+    kind: ArtifactGenerator
+    metadata:
+      name: chart-<< $chart >>
+      namespace: flux-system
+    spec:
+      sources:
+        - alias: wrapper
+          kind: ExternalArtifact
+          name: << inputs.name >>
+        <<- range $i, $dep := $deps >>
+        - alias: dep<< $i >>
+          kind: HelmChart
+          name: dep-<< $dep.name >>-<< printf "%s:%s" $dep.repository $dep.version | sha256sum | trunc 12 >>
+        <<- end >>
+      artifacts:
+        - name: chart-<< $chart >>
+          copy:
+            - from: "@wrapper/**"
+              to: "@artifact/wrapper/"
+            <<- range $i, $dep := $deps >>
+            - from: "@dep<< $i >>/"
+              to: "@artifact/wrapper/charts/"
+            <<- end >>

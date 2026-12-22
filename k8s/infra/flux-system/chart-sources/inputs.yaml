@@ -1,0 +1,15 @@
+# Exports the wrapper Chart.yaml contents (see inputsFrom in paths.yaml) of
+# every infra artifact as ResourceSet inputs. The artifact name is exported as
+# inputs.name, the Chart.yaml keys (including dependencies) as inputs values.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: infra-charts
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: ExternalArtifact
+  selectors:
+    - matchLabels:
+        home-ops.schober.dev/source: infra-chart

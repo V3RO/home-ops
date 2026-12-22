@@ -25,6 +25,7 @@ spec:
     - kustomize-controller
     - helm-controller
     - notification-controller
+    - source-watcher
   cluster:
     type: kubernetes
     size: medium

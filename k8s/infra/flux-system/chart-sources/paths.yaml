@@ -1,0 +1,235 @@
+# Splits the GitRepository monorepo into one artifact per infra wrapper
+# chart. Each artifact contains exactly the wrapper directory (minus the Flux
+# objects themselves), so a content change in one wrapper never bumps the
+# revision of the others. The wrapper Chart.yaml is exported as inputs for the
+# ResourceSetInputProvider in inputs.yaml.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: infra-paths
+  namespace: flux-system
+spec:
+  commonMetadata:
+    labels:
+      home-ops.schober.dev/source: infra-chart
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+  artifacts:
+    - name: wrapper-grafana-mcp
+      inputsFrom: "@repo/k8s/infra/agentgateway-system/mcp-grafana/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/agentgateway-system/mcp-grafana/**"
+          to: "@artifact/"
+          exclude: &excludes ["helmrelease.yaml", "ks.yaml", "kustomization.yaml"]
+    - name: wrapper-mcp-unifi
+      inputsFrom: "@repo/k8s/infra/agentgateway-system/mcp-unifi/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/agentgateway-system/mcp-unifi/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-agentgateway-ui
+      inputsFrom: "@repo/k8s/infra/agentgateway-system/ui-route/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/agentgateway-system/ui-route/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-argo
+      inputsFrom: "@repo/k8s/infra/argocd/argo/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/argocd/argo/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-authentik
+      inputsFrom: "@repo/k8s/infra/authentik/authentik/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/authentik/authentik/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-bitwarden-issuer
+      inputsFrom: "@repo/k8s/infra/cert-manager/bitwarden-issuer/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/cert-manager/bitwarden-issuer/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-cloudflare-issuer
+      inputsFrom: "@repo/k8s/infra/cert-manager/cloudflare-issuer/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/cert-manager/cloudflare-issuer/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-barman-cloud
+      inputsFrom: "@repo/k8s/infra/cnpg/barman-cloud/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/cnpg/barman-cloud/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-namespaces
+      inputsFrom: "@repo/k8s/infra/default/namespaces/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/default/namespaces/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-democratic-csi-iscsi
+      inputsFrom: "@repo/k8s/infra/democratic-csi/democratic-csi-iscsi/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/democratic-csi/democratic-csi-iscsi/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-democratic-csi-nfs
+      inputsFrom: "@repo/k8s/infra/democratic-csi/democratic-csi-nfs/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/democratic-csi/democratic-csi-nfs/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-external-dns-cloudflare
+      inputsFrom: "@repo/k8s/infra/external-dns/external-dns-cloudflare/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/external-dns/external-dns-cloudflare/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-external-dns-unifi
+      inputsFrom: "@repo/k8s/infra/external-dns/external-dns-unifi/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/external-dns/external-dns-unifi/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-external-secrets
+      inputsFrom: "@repo/k8s/infra/external-secrets/external-secrets/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/external-secrets/external-secrets/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-gateway
+      inputsFrom: "@repo/k8s/infra/istio-ingress-internal/gateway/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/istio-ingress-internal/gateway/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-istiod
+      inputsFrom: "@repo/k8s/infra/istio-system/istiod/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/istio-system/istiod/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-kagent-db
+      inputsFrom: "@repo/k8s/infra/kagent/kagent-db/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/kagent/kagent-db/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-kgateway-external
+      inputsFrom: "@repo/k8s/infra/kgateway-external/gateway/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/kgateway-external/gateway/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-cilium
+      inputsFrom: "@repo/k8s/infra/kube-system/cilium/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/kube-system/cilium/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-hubble-route
+      inputsFrom: "@repo/k8s/infra/kube-system/hubble-route/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/kube-system/hubble-route/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-longhorn
+      inputsFrom: "@repo/k8s/infra/longhorn-system/longhorn/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/longhorn-system/longhorn/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-alertmanager
+      inputsFrom: "@repo/k8s/infra/monitoring/alertmanager/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/alertmanager/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-alloy-agent
+      inputsFrom: "@repo/k8s/infra/monitoring/alloy-agent/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/alloy-agent/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-alloy
+      inputsFrom: "@repo/k8s/infra/monitoring/alloy/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/alloy/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-grafana
+      inputsFrom: "@repo/k8s/infra/monitoring/grafana/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/grafana/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-loki
+      inputsFrom: "@repo/k8s/infra/monitoring/loki/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/loki/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-otel-operator
+      inputsFrom: "@repo/k8s/infra/monitoring/otel-operator/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/otel-operator/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-prometheus
+      inputsFrom: "@repo/k8s/infra/monitoring/prometheus/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/prometheus/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-prometheus-operator-crds
+      inputsFrom: "@repo/k8s/infra/monitoring/prometheus-operator-crds/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/prometheus-operator-crds/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-prometheus-operator
+      inputsFrom: "@repo/k8s/infra/monitoring/prometheus-operator/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/prometheus-operator/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-tempo
+      inputsFrom: "@repo/k8s/infra/monitoring/tempo/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/tempo/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-thanos
+      inputsFrom: "@repo/k8s/infra/monitoring/thanos/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/monitoring/thanos/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-netbird
+      inputsFrom: "@repo/k8s/infra/netbird/netbird/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/netbird/netbird/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-valkey
+      inputsFrom: "@repo/k8s/infra/valkey/valkey/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/valkey/valkey/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-versitygw
+      inputsFrom: "@repo/k8s/infra/versitygw/versitygw/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/versitygw/versitygw/**"
+          to: "@artifact/"
+          exclude: *excludes
+    - name: wrapper-zot
+      inputsFrom: "@repo/k8s/infra/zot/zot/Chart.yaml"
+      copy:
+        - from: "@repo/k8s/infra/zot/zot/**"
+          to: "@artifact/"
+          exclude: *excludes
