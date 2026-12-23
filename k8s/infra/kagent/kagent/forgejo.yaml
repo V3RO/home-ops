@@ -1,0 +1,11 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: forgejo
+  namespace: kagent
+spec:
+  description: Read-only V3RO/home-ops files, commits, pull requests and issues
+  protocol: STREAMABLE_HTTP
+  url: http://agent-gateway.agentgateway-system.svc.cluster.local:8081/mcp/forgejo
+  timeout: 60s
+  sseReadTimeout: 5m

@@ -1,0 +1,73 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mcp-forgejo
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 10m
+  chart:
+    spec:
+      chart: ./k8s/infra/agentgateway-system/mcp-forgejo
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: mcp-forgejo
+  targetNamespace: agentgateway-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: mcp-forgejo
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false
+  values:
+    home-ops-app-chart:
+      fullnameOverride: mcp-forgejo
+      image:
+        repository: git.b4mad.industries/agentic-forges/forgejo-mcp
+        tag: v3.7.1
+      args:
+        - --transport=http
+        - --host=0.0.0.0
+        - --http-port=8080
+        - --allowed-hosts=mcp-forgejo.agentgateway-system.svc.cluster.local
+        - --url=http://forgejo-http.forgejo.svc.cluster.local:3000
+      service:
+        type: ClusterIP
+        ports:
+          - name: http
+            port: 8080
+            targetPort: http
+      ports:
+        - name: http
+          containerPort: 8080
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      readinessProbe:
+        tcpSocket:
+          port: http
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 192Mi

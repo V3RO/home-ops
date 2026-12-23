@@ -10,3 +10,4 @@ resources:
   - ./mcp-radar/ks.yaml
   - ./gateway/ks.yaml
   - ./ui-route/ks.yaml
+  - ./mcp-forgejo/ks.yaml

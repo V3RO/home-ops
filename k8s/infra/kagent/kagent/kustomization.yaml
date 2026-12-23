@@ -8,4 +8,5 @@ resources:
   - ./radar.yaml
   - ./grafana.yaml
   - ./unifi.yaml
+  - ./forgejo.yaml
   - ./deepseek-pro.yaml

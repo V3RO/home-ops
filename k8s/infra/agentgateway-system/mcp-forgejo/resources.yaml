@@ -1,0 +1,123 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mcp-forgejo-api
+  namespace: agentgateway-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-app-secrets
+  data:
+    - secretKey: Authorization
+      remoteRef:
+        key: mcp-forgejo-token
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-forgejo
+  namespace: agentgateway-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: mcp-forgejo
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: agent-gateway
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: forgejo
+              app.kubernetes.io/instance: forgejo
+      ports:
+        - protocol: TCP
+          port: 3000
+    - ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: forgejo
+  namespace: agentgateway-system
+spec:
+  mcp:
+    prefixMode: Never
+    targets:
+      - name: forgejo
+        static:
+          host: mcp-forgejo.agentgateway-system.svc.cluster.local
+          port: 8080
+          protocol: StreamableHTTP
+          path: /mcp
+          policies:
+            auth:
+              secretRef:
+                name: mcp-forgejo-api
+  policies:
+    mcp:
+      authorization:
+        action: Require
+        policy:
+          matchExpressions:
+            - >-
+              mcp.tool.name in ["list_repo_contents", "get_file_content", "get_repo_tree",
+              "list_repo_commits", "get_commit_statuses", "list_repo_pull_requests",
+              "get_pull_request_by_index", "list_pull_request_files", "get_pull_request_diff",
+              "list_repo_issues", "get_issue_by_index"]
+            - >-
+              mcp.methodName == "tools/list" || (mcp.methodName == "tools/call" &&
+              json(request.body).params.arguments.owner == "V3RO" &&
+              json(request.body).params.arguments.repo == "home-ops")
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: forgejo
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - name: agent-gateway
+      sectionName: mcp
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp/forgejo
+      timeouts:
+        request: 0s
+        backendRequest: 0s
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: forgejo
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-forgejo
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: forgejo
+  traffic:
+    hostRewrite:
+      mode: Auto
