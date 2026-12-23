@@ -7,6 +7,7 @@ metadata:
     pipelinesascode.tekton.dev/on-target-branch: "[main]"
     pipelinesascode.tekton.dev/cancel-in-progress: "true"
     pipelinesascode.tekton.dev/max-keep-runs: "20"
+    tekton.dev/auto-cleanup-pvc: "true"
 spec:
   timeouts:
     pipeline: 15m
