@@ -190,9 +190,6 @@ spec:
       - name: homarr
         annotations:
           instrumentation.opentelemetry.io/inject-nodejs: homarr
-      - name: coder
-        labels:
-          istio.io/dataplane-mode: none
       # tekton-pipelines is not listed: the Tekton operator creates its
       # TektonConfig targetNamespace itself and sets an ownerReference on it.
       - name: tekton-operator

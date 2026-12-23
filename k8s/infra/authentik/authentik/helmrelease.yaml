@@ -155,11 +155,6 @@ spec:
               secretKeyRef:
                 name: authentik-secret
                 key: tubehausClientSecret
-          - name: AUTHENTIK_CODER_CLIENT_SECRET
-            valueFrom:
-              secretKeyRef:
-                name: authentik-secret
-                key: coderClientSecret
           - name: AUTHENTIK_RADAR_CLIENT_SECRET
             valueFrom:
               secretKeyRef:
@@ -253,7 +248,6 @@ spec:
           - blueprint-opengym
           - blueprint-homarr
           - blueprint-tubehaus
-          - blueprint-coder
           - blueprint-radar
           - blueprint-valkey-admin
           - blueprint-hubble
@@ -901,26 +895,6 @@ spec:
               metaLaunchUrl: https://homeassistant.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/home-assistant.svg
             access: user
-          - name: coder
-            provider:
-              kind: oauth2
-              name: Coder
-              clientId: coder
-              clientSecretEnv: AUTHENTIK_CODER_CLIENT_SECRET
-              grantTypes:
-                - authorization_code
-                - refresh_token
-              includeGroups: true
-              assertEmailVerified: true
-              redirectUris:
-                - url: https://coder.schober.dev/api/v2/users/oidc/callback
-                  matchingMode: strict
-            application:
-              name: Coder
-              slug: coder
-              metaLaunchUrl: https://coder.schober.dev
-              icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/coder.svg
-            access: admin
           - name: radar
             provider:
               kind: oauth2
@@ -982,7 +956,6 @@ spec:
         opengymClientSecret: authentik-opengym-client-secret
         homarrClientSecret: authentik-homarr-client-secret
         tubehausClientSecret: authentik-tubehaus-client-secret
-        coderClientSecret: authentik-coder-client-secret
         radarClientSecret: authentik-radar-client-secret
         userPasswords:
           - username: V3RO
