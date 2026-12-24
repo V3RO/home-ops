@@ -27,3 +27,8 @@ apiVersion: v1alpha1
 kind: Layer2VIPConfig
 name: 10.1.40.10
 link: eno2
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+env:
+  GOGC: "70"
