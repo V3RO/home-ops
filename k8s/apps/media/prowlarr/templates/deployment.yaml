@@ -16,6 +16,10 @@ spec:
     metadata:
       labels:
         app: prowlarr
+      annotations:
+        instrumentation.opentelemetry.io/inject-dotnet: prowlarr
+        instrumentation.opentelemetry.io/otel-dotnet-auto-runtime: linux-musl-x64
+        instrumentation.opentelemetry.io/container-names: prowlarr
     spec:
       containers:
         - name: prowlarr
