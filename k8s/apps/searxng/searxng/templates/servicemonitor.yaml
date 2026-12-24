@@ -3,6 +3,9 @@ kind: ServiceMonitor
 metadata:
   name: searxng
   namespace: {{ .Release.Namespace }}
+  annotations:
+    # Prometheus rejects the monitor until ESO has created the credentials.
+    argocd.argoproj.io/sync-wave: "1"
   labels:
     monitoring.schober.dev/instance: homelab
 spec:
