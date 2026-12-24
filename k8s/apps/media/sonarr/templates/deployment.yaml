@@ -16,6 +16,10 @@ spec:
     metadata:
       labels:
         app: sonarr
+      annotations:
+        instrumentation.opentelemetry.io/inject-dotnet: sonarr
+        instrumentation.opentelemetry.io/otel-dotnet-auto-runtime: linux-musl-x64
+        instrumentation.opentelemetry.io/container-names: sonarr
     spec:
       containers:
         - name: sonarr
