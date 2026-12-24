@@ -53,6 +53,7 @@ spec:
       - homarr
       - radar
       - kagent
+      - atuin
 
     ignoredIamAccounts: []
     ignoredBuckets: []

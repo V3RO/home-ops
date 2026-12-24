@@ -96,6 +96,7 @@ spec:
           pod-security.kubernetes.io/enforce: privileged
       - name: adguard
       - name: affine
+      - name: atuin
       - name: immich
       - name: opengym
       - name: opennutrition

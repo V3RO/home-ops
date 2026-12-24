@@ -1,0 +1,110 @@
+# All server state lives in PostgreSQL, so the app itself needs no volume.
+home-ops-app-chart:
+  image:
+    repository: ghcr.io/atuinsh/atuin
+    tag: "18.29.0"
+    pullPolicy: IfNotPresent
+
+  args:
+    - start
+
+  # uid of the image's `atuin` user; runAsNonRoot needs it to be numeric.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+  ports:
+    - name: http
+      containerPort: 8888
+      protocol: TCP
+
+  env:
+    - name: ATUIN_HOST
+      value: "0.0.0.0"
+    # Kubernetes injects ATUIN_PORT=tcp://... for the Service named atuin;
+    # setting it explicitly takes precedence.
+    - name: ATUIN_PORT
+      value: "8888"
+    # Create accounts with `atuin-server admin user create` in the pod.
+    - name: ATUIN_OPEN_REGISTRATION
+      value: "false"
+    - name: ATUIN_DB_URI
+      value: postgres://atuin@atuin-postgres-rw.atuin.svc.cluster.local:5432/atuin
+    # A file rather than part of the URI, so the generated password never has
+    # to be URL-encoded.
+    - name: ATUIN_DB_PASSWORD_FILE
+      value: /var/run/atuin-db/password
+
+  extraVolumes:
+    - name: atuin-db-credentials
+      secret:
+        secretName: cnpg-atuin-credentials
+  extraVolumeMounts:
+    - name: atuin-db-credentials
+      mountPath: /var/run/atuin-db
+      readOnly: true
+
+  startupProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 10
+    failureThreshold: 30
+
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+
+  readinessProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+
+  service:
+    ports:
+      - name: http
+        port: 80
+        targetPort: http
+        protocol: TCP
+
+  home-ops-route-chart:
+    enabled: true
+    host: atuin.schober.dev
+    backend:
+      port: 80
+
+# ──────────────────────────────────────────────
+# Database (home-ops-cnpg-cluster-chart)
+# ──────────────────────────────────────────────
+home-ops-cnpg-cluster-chart:
+  enabled: true
+  cluster:
+    instances: 2
+    storage:
+      size: 2Gi
+      class: openebs-hostpath
+  backup:
+    schedule: "0 20 4 * * *"
+    credentials:
+      accessKeyIdRef: atuin-backup-id
+      secretAccessKeyRef: atuin-backup-secret
