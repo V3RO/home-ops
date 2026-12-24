@@ -93,18 +93,15 @@ home-ops-app-chart:
     backend:
       port: 80
 
-# ──────────────────────────────────────────────
-# Database (home-ops-cnpg-cluster-chart)
-# ──────────────────────────────────────────────
-home-ops-cnpg-cluster-chart:
-  enabled: true
-  cluster:
-    instances: 2
-    storage:
-      size: 2Gi
-      class: openebs-hostpath
-  backup:
-    schedule: "0 20 4 * * *"
-    credentials:
-      accessKeyIdRef: atuin-backup-id
-      secretAccessKeyRef: atuin-backup-secret
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      instances: 2
+      storage:
+        size: 2Gi
+        class: openebs-hostpath
+    backup:
+      schedule: "0 20 4 * * *"
+      credentials:
+        accessKeyIdRef: atuin-backup-id
+        secretAccessKeyRef: atuin-backup-secret
