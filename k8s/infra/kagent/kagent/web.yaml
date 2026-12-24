@@ -1,0 +1,11 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: web
+  namespace: kagent
+spec:
+  description: Search public documentation and read public HTTPS pages
+  protocol: STREAMABLE_HTTP
+  url: http://agent-gateway.agentgateway-system.svc.cluster.local:8081/mcp/web
+  timeout: 60s
+  sseReadTimeout: 5m

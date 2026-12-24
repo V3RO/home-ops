@@ -9,4 +9,5 @@ resources:
   - ./grafana.yaml
   - ./unifi.yaml
   - ./forgejo.yaml
+  - ./web.yaml
   - ./deepseek-pro.yaml

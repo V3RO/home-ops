@@ -1,0 +1,153 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: mcp-web-caller
+  namespace: agentgateway-system
+spec:
+  length: 48
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mcp-web-caller
+  namespace: agentgateway-system
+spec:
+  refreshPolicy: CreatedOnce
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: mcp-web-caller
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp-web
+  namespace: agentgateway-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: mcp-web
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: agentgateway-system
+            gateway.networking.k8s.io/gateway-name: agent-gateway
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: TCP
+            - port: "53"
+              protocol: UDP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: searxng
+            app.kubernetes.io/instance: searxng
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 198.18.0.0/15
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: web
+  namespace: agentgateway-system
+spec:
+  mcp:
+    prefixMode: Never
+    targets:
+      - name: web
+        static:
+          host: mcp-web.agentgateway-system.svc.cluster.local
+          port: 3000
+          protocol: StreamableHTTP
+          path: /mcp
+          policies:
+            auth:
+              secretRef:
+                name: mcp-web-caller
+                key: password
+  policies:
+    mcp:
+      authorization:
+        action: Require
+        policy:
+          matchExpressions:
+            - 'mcp.tool.name in ["searxng_web_search", "web_url_read"]'
+            - >-
+              mcp.methodName == "tools/list" || (mcp.methodName == "tools/call" &&
+              (mcp.tool.name == "searxng_web_search" ||
+              json(request.body).params.arguments.url.startsWith("https://")))
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - name: agent-gateway
+      sectionName: mcp
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp/web
+      timeouts:
+        request: 0s
+        backendRequest: 0s
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: web
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-web
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: web
+  traffic:
+    hostRewrite:
+      mode: Auto
+    rateLimit:
+      conditional:
+        - condition: 'request.method == "POST" && json(request.body).method == "tools/call"'
+          policy:
+            local:
+              - requests: 10
+                unit: Minutes
+                burst: 2

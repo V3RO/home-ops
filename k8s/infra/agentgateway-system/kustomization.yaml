@@ -11,3 +11,4 @@ resources:
   - ./gateway/ks.yaml
   - ./ui-route/ks.yaml
   - ./mcp-forgejo/ks.yaml
+  - ./mcp-web/ks.yaml

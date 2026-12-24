@@ -1,0 +1,99 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mcp-web
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 10m
+  chart:
+    spec:
+      chart: ./k8s/infra/agentgateway-system/mcp-web
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  releaseName: mcp-web
+  targetNamespace: agentgateway-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: mcp-web
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false
+  values:
+    home-ops-app-chart:
+      fullnameOverride: mcp-web
+      image:
+        repository: docker.io/isokoliuk/mcp-searxng
+        tag: 2.15.0@sha256:9f56c367369f23de8261293f6443c1b1cd00f62d6c7254ba8a3d3dc4cc82d815
+      service:
+        ports:
+          - name: http
+            port: 3000
+            targetPort: http
+      ports:
+        - name: http
+          containerPort: 3000
+      env:
+        - name: MCP_HTTP_PORT
+          value: "3000"
+        - name: MCP_HTTP_HOST
+          value: "0.0.0.0"
+        - name: MCP_HTTP_HARDEN
+          value: "true"
+        - name: MCP_HTTP_STATELESS
+          value: "true"
+        - name: MCP_HTTP_STATELESS_MAX_IN_FLIGHT
+          value: "2"
+        - name: MCP_HTTP_STATELESS_MAX_IN_FLIGHT_PER_IP
+          value: "2"
+        - name: MCP_HTTP_ALLOW_PRIVATE_URLS
+          value: "false"
+        - name: MCP_HTTP_ALLOWED_HOSTS
+          value: "mcp-web.agentgateway-system.svc.cluster.local:3000,mcp-web.agentgateway-system.svc.cluster.local"
+        - name: MCP_HTTP_ALLOWED_ORIGINS
+          value: "http://agent-gateway.agentgateway-system.svc.cluster.local:8081"
+        - name: SEARXNG_URL
+          value: "http://searxng.searxng.svc.cluster.local:8080"
+        - name: SEARXNG_MAX_RESULTS
+          value: "8"
+        - name: URL_READ_MAX_CHARS
+          value: "8000"
+        - name: URL_READ_MAX_CONTENT_LENGTH_BYTES
+          value: "2097152"
+        - name: MCP_HTTP_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: mcp-web-caller
+              key: password
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      readinessProbe:
+        tcpSocket:
+          port: http
+      resources:
+        requests:
+          cpu: 25m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
