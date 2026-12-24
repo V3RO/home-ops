@@ -251,6 +251,7 @@ spec:
           - blueprint-radar
           - blueprint-valkey-admin
           - blueprint-hubble
+          - blueprint-searxng
           - blueprint-agentgateway
           - blueprint-thanos
           - blueprint-thanos-bucket
@@ -441,6 +442,16 @@ spec:
               slug: hubble
               metaLaunchUrl: https://hubble.schober.dev
               icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/cilium.svg
+            access: admin
+          - name: searxng
+            provider:
+              name: SearXNG
+              externalHost: https://search.schober.dev
+              mode: forward_single
+            application:
+              name: SearXNG
+              slug: searxng
+              metaLaunchUrl: https://search.schober.dev
             access: admin
           - name: agentgateway
             provider:

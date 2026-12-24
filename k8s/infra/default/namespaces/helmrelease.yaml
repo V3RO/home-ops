@@ -97,6 +97,7 @@ spec:
       - name: adguard
       - name: affine
       - name: atuin
+      - name: searxng
       - name: immich
       - name: opengym
       - name: opennutrition
