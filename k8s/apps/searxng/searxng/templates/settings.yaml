@@ -37,7 +37,10 @@ spec:
         settings.yml: |
           use_default_settings:
             engines:
-              keep_only: [duckduckgo, brave, wikipedia, github, stackoverflow]
+              keep_only: [duckduckgo, brave, github, stackoverflow]
+          engines:
+            - name: brave
+              disabled: false
           general:
             instance_name: Schober Search
             enable_metrics: true

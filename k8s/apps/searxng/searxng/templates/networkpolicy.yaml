@@ -8,6 +8,16 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: searxng
   ingress:
+    # Istio ambient rewrites kubelet probes to this link-local address.
+    - fromCIDR: [169.254.7.127/32]
+      toPorts:
+        - ports: [{port: '8080', protocol: TCP}]
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports: [{port: '15008', protocol: TCP}]
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: istio-ingress-internal

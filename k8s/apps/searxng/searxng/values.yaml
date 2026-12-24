@@ -90,4 +90,4 @@ home-ops-app-chart:
     - name: tmp
       mountPath: /tmp
   podAnnotations:
-    config.schober.dev/settings-revision: "1"
+    config.schober.dev/settings-revision: "2"
