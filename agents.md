@@ -46,7 +46,9 @@ homelab helper charts from the Zot OCI registry instead:
 All helper charts live in `oci://zot.schober.dev/charts` and are pinned in the
 app wrapper's `Chart.yaml`. Add the helper charts as **dependencies of the app's
 deployment chart**, next to the upstream chart where one exists. Pin versions
-and bump them consistently with the other apps in the repo.
+and bump them consistently with the other apps in the repo. `home-ops-app-chart`
+already bundles the other two, so add those separately only next to an upstream
+chart.
 
 #### Apps without an official Helm chart
 Use `home-ops-app-chart` as the only workload dependency. It renders the
@@ -94,32 +96,20 @@ home-ops-app-chart:
       port: 80
 ```
 
-If the app needs PostgreSQL, follow the existing wrapper pattern (for example
-`k8s/apps/media/qui`) and add `home-ops-cnpg-cluster-chart` as a sibling
-dependency so the database is explicit at the wrapper level:
+If the app needs PostgreSQL, enable the bundled `home-ops-cnpg-cluster-chart`
+the same way (for example `k8s/apps/atuin/atuin`). Do not add it as a separate
+dependency in the wrapper's `Chart.yaml`:
 
 ```yaml
-# Chart.yaml
-dependencies:
-  - name: home-ops-app-chart
-    version: 0.3.2
-    repository: oci://zot.schober.dev/charts
-  - name: home-ops-cnpg-cluster-chart
-    version: 0.1.1
-    repository: oci://zot.schober.dev/charts
-    condition: home-ops-cnpg-cluster-chart.enabled
-```
-
-```yaml
-# values.yaml (top level, not under home-ops-app-chart)
-home-ops-cnpg-cluster-chart:
-  enabled: true
-  cluster:
-    storage:
-      size: 2Gi
-      class: openebs-hostpath
-  backup:
-    schedule: "0 55 3 * * *"   # pick a free slot, see below
+home-ops-app-chart:
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      storage:
+        size: 2Gi
+        class: openebs-hostpath
+    backup:
+      schedule: "0 55 3 * * *"   # pick a free slot, see below
 ```
 
 #### Apps with an official Helm chart
