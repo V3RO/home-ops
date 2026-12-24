@@ -31,6 +31,7 @@ groups:
           (
             max by (namespace, service) (
               label_replace(kube_deployment_status_replicas_available{deployment=~"bazarr|chaptarr|jellyfin|mealie|homepage|homarr|opengym|opennutrition|papra|securo-backend|immich-machine-learning|valkey-admin"} > 0, "service", "$1", "deployment", "(.+)")
+              or label_replace(kube_deployment_status_replicas_available{namespace="media",deployment=~"sonarr|prowlarr"} > 0, "service", "$1", "deployment", "(.+)")
               or label_replace(kube_statefulset_status_replicas_ready{namespace="media",statefulset="seerr"} > 0, "service", "$1", "statefulset", "(.+)")
             )
             unless on(service) (sum by(service) (increase(traces_spanmetrics_calls_total{source="tempo",span_kind="SPAN_KIND_SERVER"}[30m])) > 0)

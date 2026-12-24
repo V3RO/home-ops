@@ -497,6 +497,36 @@ tests:
               summary: 'No server traces from media/seerr'
               description: 'Application replicas are available and the trace probe is working. Check injection, health request sampling and OTLP delivery.'
 
+  # OtelApplicationTracesMissing, media sonarr/prowlarr variant: both are
+  # available but only prowlarr exports server spans, so only media/sonarr
+  # fires at 47m. An identically named deployment in another namespace never
+  # matches the media-scoped clause.
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="media",deployment="sonarr"}'
+        values: '1x50'
+      - series: 'kube_deployment_status_replicas_available{namespace="media",deployment="prowlarr"}'
+        values: '1x50'
+      - series: 'kube_deployment_status_replicas_available{namespace="other",deployment="sonarr"}'
+        values: '1x50'
+      - series: 'traces_service_graph_request_total{source="tempo",client="otel-python-probe",server="otel-frontend"}'
+        values: '0+5x50'
+      - series: 'traces_spanmetrics_calls_total{source="tempo",service="prowlarr",span_kind="SPAN_KIND_SERVER"}'
+        values: '0+1x50'
+    alert_rule_test:
+      - eval_time: 47m
+        alertname: OtelApplicationTracesMissing
+        exp_alerts:
+          - exp_labels:
+              alertname: OtelApplicationTracesMissing
+              severity: warning
+              component: monitoring
+              namespace: media
+              service: sonarr
+            exp_annotations:
+              summary: 'No server traces from media/sonarr'
+              description: 'Application replicas are available and the trace probe is working. Check injection, health request sampling and OTLP delivery.'
+
   # Same shape but the probe edge is absent: the pipeline cannot be trusted to
   # be up, so the app-coverage alert must stay silent despite an available,
   # untraced bazarr.
