@@ -115,9 +115,9 @@ Ready before repeating on `10.1.40.12` and `10.1.40.13`. The private
 
 ### Kubelet image garbage collection
 
-Kubelet reclaims unused images at 65% filesystem usage, targeting 55%.
+Kubelet reclaims unused images at 60% filesystem usage, targeting 50%.
 This is shared filesystem usage, not the size of the image cache. Kubelet
-also removes images unused for seven days regardless of disk pressure.
+also removes images unused for three days regardless of disk pressure.
 The age history resets when kubelet restarts; in-use images are protected.
 
 After checking the mirrors, patch one node at a time from `talos/`:
