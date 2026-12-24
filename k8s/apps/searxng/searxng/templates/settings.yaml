@@ -1,0 +1,62 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: searxng
+  namespace: {{ .Release.Namespace }}
+spec:
+  length: 48
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: searxng-key
+  namespace: {{ .Release.Namespace }}
+spec:
+  refreshPolicy: CreatedOnce
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: searxng
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: searxng-settings
+  namespace: {{ .Release.Namespace }}
+spec:
+  refreshPolicy: OnChange
+  target:
+    template:
+      data:
+        username: prometheus
+        password: '{{ `{{ .password }}` }}'
+        settings.yml: |
+          use_default_settings:
+            engines:
+              keep_only: [duckduckgo, brave, wikipedia, github, stackoverflow]
+          general:
+            instance_name: Schober Search
+            enable_metrics: true
+            open_metrics: '{{ `{{ .password }}` }}'
+          server:
+            base_url: https://search.schober.dev/
+            public_instance: false
+            limiter: false
+            image_proxy: false
+            method: POST
+          search:
+            autocomplete: ''
+            formats: [html, json]
+          outgoing:
+            request_timeout: 4.0
+            max_request_timeout: 10.0
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: searxng

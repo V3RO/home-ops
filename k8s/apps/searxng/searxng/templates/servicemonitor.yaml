@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: searxng
+  namespace: {{ .Release.Namespace }}
+  labels:
+    monitoring.schober.dev/instance: homelab
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: searxng
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 60s
+      basicAuth:
+        username:
+          name: searxng-settings
+          key: username
+        password:
+          name: searxng-settings
+          key: password

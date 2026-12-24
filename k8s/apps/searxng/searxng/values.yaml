@@ -1,0 +1,93 @@
+home-ops-app-chart:
+  fullnameOverride: searxng
+  image:
+    repository: docker.io/searxng/searxng
+    tag: 2026.12.23-83df62b08@sha256:12a3ae4fb007c08a874606c05d9ba6d1a54e071c7dd1774c7929b3a4e53c8464
+  serviceAccount:
+    create: false
+    name: searxng
+  podSecurityContext:
+    runAsUser: 977
+    runAsGroup: 977
+    fsGroup: 977
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    capabilities:
+      drop:
+        - ALL
+  env:
+    - name: SEARXNG_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: searxng-key
+          key: password
+  ports:
+    - name: http
+      containerPort: 8080
+      protocol: TCP
+  service:
+    ports:
+      - name: http
+        port: 8080
+        targetPort: http
+  home-ops-route-chart:
+    enabled: true
+    host: search.schober.dev
+    backend:
+      port: 8080
+    authentik:
+      enabled: true
+  startupProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 5
+    failureThreshold: 30
+  readinessProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 3
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+      ephemeral-storage: 512Mi
+  extraVolumes:
+    - name: settings
+      secret:
+        secretName: searxng-settings
+        items:
+          - key: settings.yml
+            path: settings.yml
+    - name: cache
+      emptyDir:
+        sizeLimit: 256Mi
+    - name: tmp
+      emptyDir:
+        sizeLimit: 64Mi
+  extraVolumeMounts:
+    - name: settings
+      mountPath: /etc/searxng
+      readOnly: true
+    - name: cache
+      mountPath: /var/cache/searxng
+    - name: tmp
+      mountPath: /tmp
+  podAnnotations:
+    config.schober.dev/settings-revision: "1"
