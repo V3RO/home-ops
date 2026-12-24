@@ -278,6 +278,16 @@ def main():
             ],
         ))
 
+        for prefix, service, key in (("c", "sonarr", "db.system"), ("d", "prowlarr", "db.system.name")):
+            post_traces(span_fixture(
+                service, "media", prefix * 32, prefix * 16, name="SELECT MARKER",
+                extra_attrs=[
+                    {"key": key, "value": {"stringValue": "postgresql"}},
+                    {"key": "db.query.text", "value": {"stringValue": "SELECT MARKER"}},
+                    {"key": "peer.service", "value": {"stringValue": "MARKER"}},
+                ],
+            ))
+
         # Gateway producer: keep original normalization + URL scrubbing.
         post_traces(span_fixture(
             "internal-gateway.istio-ingress-internal", "istio-ingress-internal",
@@ -325,6 +335,10 @@ def main():
             failures.append("ASGI operation missing")
         if "peer.service: Str(homarr-postgres)" not in data:
             failures.append("homarr peer.service missing")
+        if "peer.service: Str(sonarr-postgres)" not in data:
+            failures.append("sonarr peer.service missing")
+        if "peer.service: Str(prowlarr-postgres)" not in data:
+            failures.append("prowlarr peer.service missing")
         for prefix in "5678":
             for span_id, kind in ((prefix + "66666666666660a", "Server"),
                                   (prefix + "66666666666660b", "Internal")):

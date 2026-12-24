@@ -17,7 +17,10 @@ the opted app are mutated — `seerr` in `media`; `bazarr`, `jellyfin` and
 `chaptarr` in `media` additionally must run under a serviceAccount matching
 their app name; `homarr` (with serviceAccount `homarr`) in `homarr`;
 `valkey-admin`, identified by its `app: valkey-admin` pod label, in `valkey`;
-`machine-learning` pods running serviceAccount `immich-machine-learning` in
+`sonarr` and `prowlarr` in `media`, pinned by their `app` pod label plus
+serviceAccount `default`, first container name and an `inject-dotnet`
+annotation that must equal the app name; `machine-learning` pods running
+serviceAccount `immich-machine-learning` in
 `immich` (the ESM API server is never admitted); and `securo` backend pods in
 `securo`, pinned by `app.kubernetes.io/component == backend` plus first
 container name `backend` so worker, beat and frontend pods are skipped.
@@ -25,7 +28,7 @@ Database pods in those namespaces never reach the injector.
 
 Dedicated `Instrumentation` resources (`seerr`, `homarr`, `bazarr`, `jellyfin`,
 `chaptarr`, `opengym`, `opennutrition`, `papra`, `valkey-admin`,
-`immich-machine-learning`, `securo-backend`) back those apps — shared and
+`immich-machine-learning`, `securo-backend`, `sonarr`, `prowlarr`) back those apps — shared and
 newly onboarded namespaces do not get the generic `homelab` profile.
 
 Per-app notes:
@@ -40,10 +43,15 @@ Per-app notes:
   the auto-instrumentation rule engine (verified: ASP.NET Core server spans
   export with propagated context). The `OTEL_DOTNET_AUTO_{METRICS,LOGS}_ENABLED=false`
   env vars live in its Instrumentation.
-- **sonarr**: do NOT onboard — it ships self-contained .NET 6.0.13, below the
-  .NET 10 minimum of `autoinstrumentation-dotnet:1.20.0` (verified: the
-  profiler refuses to attach and no spans are produced, though the app itself
-  keeps running).
+- **sonarr / prowlarr** (`inject-dotnet` + `otel-dotnet-auto-runtime:
+  linux-musl-x64`): LinuxServer .NET 10 Alpine images. The images bake in
+  `COMPlus_EnableDiagnostics=0`, which blocks CLR profiling entirely, so their
+  profiles force `DOTNET_EnableDiagnostics=1` while keeping IPC and the
+  debugger off — with that, `/ping` exported a SERVER span with propagated
+  `traceparent` and Npgsql children (verified on both). Generic ADO.NET
+  instrumentation is disabled to avoid double spans next to Npgsql. The older
+  self-contained .NET 6 images remain incompatible (verified: profiler refuses
+  to attach).
 - **opengym / opennutrition / papra / valkey-admin** (`inject-nodejs`):
   verified in disposable containers — health requests export SERVER spans with
   propagated `traceparent`. The Node profiles set

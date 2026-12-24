@@ -46,6 +46,11 @@ spec:
                         object.metadata.labels['app.kubernetes.io/instance'] == 'securo' &&
                         object.metadata.labels['app.kubernetes.io/component'] == 'backend' &&
                         object.spec.containers[0].name == 'backend') ||
+                        (request.namespace == 'media' && has(object.metadata.labels) && 'app' in object.metadata.labels &&
+                        object.metadata.labels['app'] in ['sonarr', 'prowlarr'] && object.spec.serviceAccountName == 'default' &&
+                        object.spec.containers[0].name == object.metadata.labels['app'] && has(object.metadata.annotations) &&
+                        'instrumentation.opentelemetry.io/inject-dotnet' in object.metadata.annotations &&
+                        object.metadata.annotations['instrumentation.opentelemetry.io/inject-dotnet'] == object.metadata.labels['app']) ||
                         (request.namespace == 'valkey' && has(object.metadata.labels) &&
                         'app' in object.metadata.labels &&
                         object.metadata.labels['app'] == 'valkey-admin') ||
