@@ -149,32 +149,31 @@ home-ops-app-chart:
           QUI__OIDC_CLIENT_SECRET: "{{ .secret }}"
       injectAsEnv: true
 
+  # ──────────────────────────────────────────────
+  # Database (home-ops-cnpg-cluster-chart)
+  # ──────────────────────────────────────────────
+  # Same shape as sonarr/radarr/prowlarr/seerr: 2 instances, openebs-hostpath
+  # (node-local, and CNPG handles replication itself), barman-cloud backups to
+  # versitygw under the cluster's own prefix.
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      instances: 2
+      # 2Gi matches sonarr/radarr/prowlarr/seerr. qui's own state is small: the
+      # instance list, licenses, torznab indexers, tracker/file caches.
+      storage:
+        size: 2Gi
+        class: openebs-hostpath
+    backup:
+      # Existing clusters are staggered 03:05-03:50 (authentik 05, grafana 10,
+      # immich 15, mealie 25, forgejo + netbird 30, prowlarr 35,
+      # radarr 40, sonarr 45, seerr 50); 03:55 was the next free slot.
+      schedule: "0 55 3 * * *"
+      # qui's own versitygw account (versitygw cnpgClients) -- not the shared
+      # root credentials.
+      credentials:
+        accessKeyIdRef: qui-backup-id
+        secretAccessKeyRef: qui-backup-secret
+
 networkPolicy:
   enabled: true
-
-# ──────────────────────────────────────────────
-# Database (home-ops-cnpg-cluster-chart)
-# ──────────────────────────────────────────────
-# Same shape as sonarr/radarr/prowlarr/seerr: 2 instances, openebs-hostpath
-# (node-local, and CNPG handles replication itself), barman-cloud backups to
-# versitygw under the cluster's own prefix.
-home-ops-cnpg-cluster-chart:
-  enabled: true
-  cluster:
-    instances: 2
-    # 2Gi matches sonarr/radarr/prowlarr/seerr. qui's own state is small: the
-    # instance list, licenses, torznab indexers, tracker/file caches.
-    storage:
-      size: 2Gi
-      class: openebs-hostpath
-  backup:
-    # Existing clusters are staggered 03:05-03:50 (authentik 05, grafana 10,
-    # immich 15, mealie 25, forgejo + netbird 30, prowlarr 35,
-    # radarr 40, sonarr 45, seerr 50); 03:55 was the next free slot.
-    schedule: "0 55 3 * * *"
-    # qui's own versitygw account (versitygw cnpgClients) -- not the shared
-    # root credentials.
-    credentials:
-      accessKeyIdRef: qui-backup-id
-      secretAccessKeyRef: qui-backup-secret
-

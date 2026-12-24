@@ -160,20 +160,20 @@ home-ops-app-chart:
     backend:
       port: 80
 
-# ──────────────────────────────────────────────
-# Database (home-ops-cnpg-cluster-chart)
-# ──────────────────────────────────────────────
-home-ops-cnpg-cluster-chart:
-  enabled: true
-  cluster:
-    instances: 2
-    imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-    storage:
-      size: 5Gi
-      class: openebs-hostpath
-  backup:
-    # 03:20 is the next free nightly slot (03:15 immich, 03:25 mealie).
-    schedule: "0 20 3 * * *"
-    credentials:
-      accessKeyIdRef: opennutrition-backup-id
-      secretAccessKeyRef: opennutrition-backup-secret
+  # ──────────────────────────────────────────────
+  # Database (home-ops-cnpg-cluster-chart)
+  # ──────────────────────────────────────────────
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      instances: 2
+      imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+      storage:
+        size: 5Gi
+        class: openebs-hostpath
+    backup:
+      # 03:20 is the next free nightly slot (03:15 immich, 03:25 mealie).
+      schedule: "0 20 3 * * *"
+      credentials:
+        accessKeyIdRef: opennutrition-backup-id
+        secretAccessKeyRef: opennutrition-backup-secret
