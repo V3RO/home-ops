@@ -6,7 +6,7 @@ home-ops-app-chart:
 
   image:
     repository: ghcr.io/spacering-net/codeg
-    tag: "0.56.0@sha256:7da13472005f3305453a69438cdcd9cc9deceda715b6b06397bbdf90213141e4"
+    tag: "0.60.0@sha256:42087b2ac90d7a3ed8a7e7400246faabb1c8ce8a0118c918ff551cf70f1817ec"
     pullPolicy: IfNotPresent
 
   initContainers:
