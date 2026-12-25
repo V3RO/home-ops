@@ -5,4 +5,4 @@ type: application
 dependencies:
   - name: mcp-unifi
     repository: https://pete-builds.github.io/mcp-unifi/
-    version: 0.3.5
+    version: 0.3.7
