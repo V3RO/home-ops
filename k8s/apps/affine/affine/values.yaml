@@ -1,7 +1,7 @@
 home-ops-app-chart:
   image:
     repository: ghcr.io/toeverything/affine
-    tag: "0.27.4"
+    tag: "0.27.5"
     pullPolicy: IfNotPresent
 
   strategy:
@@ -116,7 +116,7 @@ home-ops-app-chart:
           readOnly: true
 
     - name: migrate
-      image: ghcr.io/toeverything/affine:0.27.4
+      image: ghcr.io/toeverything/affine:0.27.5
       command:
         - sh
         - -c
