@@ -1,89 +1,162 @@
-image:
-  repository: ghcr.io/linuxserver/radarr
-  tag: "6.4.4"
-  pullPolicy: IfNotPresent
+home-ops-app-chart:
+  image:
+    repository: ghcr.io/linuxserver/radarr
+    tag: "6.4.4"
+    pullPolicy: IfNotPresent
 
-env:
-  PUID: "1000"
-  PGID: "1000"
-  TZ: Europe/Vienna
+  strategy:
+    type: Recreate
 
-proxy:
-  HTTP_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
-  HTTPS_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
-  NO_PROXY: "localhost,127.0.0.1,.svc.cluster.local,.cluster.local"
+  serviceAccount:
+    create: false
 
-service:
-  port: 80
-  targetPort: 7878
+  env:
+    - name: PUID
+      value: "1000"
+    - name: PGID
+      value: "1000"
+    - name: TZ
+      value: Europe/Vienna
+    - name: RADARR__AUTH__APIKEY
+      valueFrom:
+        secretKeyRef:
+          name: radarr-secret
+          key: apiKey
+    - name: RADARR__POSTGRES__HOST
+      value: radarr-postgres-rw.media.svc.cluster.local
+    - name: RADARR__POSTGRES__PORT
+      value: "5432"
+    - name: RADARR__POSTGRES__USER
+      value: radarr
+    - name: RADARR__POSTGRES__PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: cnpg-radarr-credentials
+          key: password
+    - name: RADARR__POSTGRES__MAINDB
+      value: radarr_main
+    - name: RADARR__POSTGRES__LOGDB
+      value: radarr_log
+    - name: HTTP_PROXY
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: HTTPS_PROXY
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: NO_PROXY
+      value: localhost,127.0.0.1,.svc.cluster.local,.cluster.local
+    - name: http_proxy
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: https_proxy
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: no_proxy
+      value: localhost,127.0.0.1,.svc.cluster.local,.cluster.local
 
-persistence:
-  config:
-    claimName: radarr-config
-    size: 5Gi
-    mountPath: /config
-    storageClass: longhorn
-  data:
-    claimName: media-data
-    mountPath: /data
+  lifecycle:
+    postStart:
+      exec:
+        command:
+          - /bin/sh
+          - -c
+          - |
+            file=/config/config.xml
+            i=0
+            while [ $i -lt 60 ]; do
+              if [ -f "$file" ]; then
+                if grep -q '<AuthenticationMethod>' "$file"; then
+                  sed -i 's|<AuthenticationMethod>[^<]*</AuthenticationMethod>|<AuthenticationMethod>External</AuthenticationMethod>|g' "$file"
+                elif grep -q '</Config>' "$file"; then
+                  sed -i '/<\/Config>/i\\  <AuthenticationMethod>External</AuthenticationMethod>' "$file"
+                fi
+                exit 0
+              fi
+              i=$((i + 1))
+              sleep 2
+            done
 
-postgres:
-  clusterName: radarr-postgres
-  instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-  storage:
-    class: openebs-hostpath
-    # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
-    # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
-    # headroom during a WAL archive outage.
-    size: 10Gi
-  database: radarr_main
-  logDatabase: radarr_log
-  owner: radarr
-  restore:
-    enabled: false
+  ports:
+    - name: http
+      containerPort: 7878
+      protocol: TCP
 
-app:
-  host: radarr.schober.dev
-  gateway:
-    name: internal-gateway
-    namespace: istio-ingress-internal
-    sectionName: https
-  backendServiceName: radarr
-  servicePort: 80
-  authentik:
+  service:
+    ports:
+      - name: http
+        port: 80
+        targetPort: 7878
+        protocol: TCP
+
+  startupProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+
+  livenessProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+
+  readinessProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+
+  persistence:
+    config:
+      enabled: true
+      mountPath: /config
+      storageClass: longhorn
+      accessModes: [ReadWriteOnce]
+      size: 5Gi
+    data:
+      enabled: true
+      existingClaim: media-data
+      mountPath: /data
+
+  externalSecrets:
+    secret:
+      enabled: true
+      refreshInterval: 1h0m0s
+      secretStoreRef:
+        name: bitwarden-app-secrets
+        kind: ClusterSecretStore
+      data:
+        - secretKey: apiKey
+          remoteRef:
+            key: radarr-api-key
+
+  home-ops-route-chart:
     enabled: true
-    outpostService:
-      name: ak-outpost-proxy
-      namespace: authentik
-      port: 9000
-    extAuth:
-      pathPrefix: /outpost.goauthentik.io/auth/envoy
-      headersToForward:
-        - cookie
-      headersToBackend:
-        - set-cookie
-        - x-authentik-username
-        - x-authentik-groups
-        - x-authentik-entitlements
-        - x-authentik-email
-        - x-authentik-name
-        - x-authentik-uid
-        - x-authentik-jwt
-        - x-authentik-meta-jwks
-        - x-authentik-meta-outpost
-        - x-authentik-meta-provider
-        - x-authentik-meta-app
-        - x-authentik-meta-version
-      headersToClientOnSuccess:
-        - cookie
+    httpRouteNameOverride: httproute-radarr
+    host: radarr.schober.dev
+    backend:
+      port: 80
+    authentik:
+      enabled: true
 
-externalSecret:
-  enabled: true
-  refreshInterval: 1h0m0s
-  secretStoreRef:
-    name: bitwarden-app-secrets
-    kind: ClusterSecretStore
-  keys:
-    apiKey: radarr-api-key
-    cnpgPassword: radarr-db-secret
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      instances: 2
+      imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+      database: radarr_main
+      owner: radarr
+      extraDatabases:
+        - radarr_log
+      # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
+      # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
+      # headroom during a WAL archive outage.
+      storage:
+        size: 10Gi
+        class: openebs-hostpath
+        resizeInUseVolumes: false
+    backup:
+      schedule: "0 40 3 * * *"
+      credentials:
+        accessKeyIdRef: radarr-backup-id
+        secretAccessKeyRef: radarr-backup-secret
