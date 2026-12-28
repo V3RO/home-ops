@@ -1,0 +1,46 @@
+{
+  "id": "pillager_archer",
+  "displayName": "&7Royal Archer",
+  "baseEntity": "custom",
+  "health": 12.0,
+  "armor": 0.0,
+  "scale": 1.0,
+  "speed": 0.28,
+  "attackDamage": 0.0,
+  "knockbackResistance": 0.0,
+  "movement": "sniper",
+  "skin": {
+    "type": "file",
+    "value": "3.png"
+  },
+  "equipment": {
+    "mainHand": {
+      "item": "minecraft:crossbow"
+    }
+  },
+  "faction": "pillager",
+  "abilities": [
+    {
+      "type": "ranged_projectile",
+      "cooldownTicks": 60,
+      "params": {
+        "projectile": "minecraft:arrow",
+        "count": 1,
+        "spread": 0.0
+      }
+    },
+    {
+      "type": "arrow_rain",
+      "cooldownTicks": 240,
+      "params": {
+        "radius": 5.5,
+        "arrowCount": 12,
+        "height": 7.0,
+        "damage": 12.0,
+        "warnTicks": 40,
+        "rainTicks": 30
+      }
+    }
+  ],
+  "loot": []
+}

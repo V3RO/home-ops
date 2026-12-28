@@ -1,0 +1,25 @@
+
+{
+  "id": "pillager_guard",
+  "displayName": "&7Royal Guard",
+  "baseEntity": "custom",
+  "health": 16.0,
+  "armor": 0.0,
+  "scale": 1.0,
+  "speed": 0.2,
+  "attackDamage": 4.0,
+  "knockbackResistance": 0.0,
+  "movement": "normal",
+  "skin": {
+    "type": "file",
+    "value": "2.png"
+  },
+  "equipment": {
+    "mainHand": {
+      "item": "minecraft:iron_axe"
+    }
+  },
+  "faction": "pillager",
+  "abilities": [],
+  "loot": []
+}

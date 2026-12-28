@@ -1,0 +1,251 @@
+{
+  "id": "pillager_king",
+  "displayName": "&6&lPillager King",
+  "health": 2000,
+  "baseEntity": "custom",
+  "scale": 1.5,
+  "armor": 8.0,
+  "speed": 0.28,
+  "movement": "phase_walk",
+  "knockbackResistance": 1.0,
+  "attackDamage": 10.0,
+  "bossBar": {
+    "color": "RED",
+    "overlay": "NOTCHED_10",
+    "showHealth": true
+  },
+  "skin": {
+    "type": "file",
+    "value": "1.png"
+  },
+  "equipment": {
+    "mainHand": {
+      "item": "minecraft:netherite_sword",
+      "nbt": "{display:{Name:'{\"text\":\"Royal Sword\"}'}}"
+    }
+  },
+  "phases": [
+    {
+      "hpThresholdPercent": 1.0,
+      "speedMultiplier": 1.0,
+      "damageMultiplier": 1.0,
+      "abilities": [
+        {
+          "type": "dodge",
+          "cooldownTicks": 25,
+          "params": {
+            "chance": 0.3,
+            "distance": 3.0
+          }
+        },
+        {
+          "type": "charge",
+          "cooldownTicks": 70,
+          "params": {
+            "speed": 1.5,
+            "damage": 30.0,
+            "distance": 10.0
+          }
+        }
+      ],
+      "minions": [],
+      "equipment": {
+        "mainHand": {
+          "item": "minecraft:netherite_sword",
+          "nbt": "{display:{Name:'{\"text\":\"Royal Sword\"}'}}"
+        }
+      }
+    },
+    {
+      "hpThresholdPercent": 0.5,
+      "speedMultiplier": 0.8,
+      "damageMultiplier": 0.8,
+      "equipment": {
+        "head": {
+          "item": "minecraft:netherite_helmet",
+          "nbt": "{display:{Name:'{\"text\":\"Royal Helmet\"}'}}"
+        },
+        "chest": {
+          "item": "minecraft:netherite_chestplate",
+          "nbt": "{display:{Name:'{\"text\":\"Royal Chestplate\"}'}}"
+        },
+        "legs": {
+          "item": "minecraft:netherite_leggings",
+          "nbt": "{display:{Name:'{\"text\":\"Royal Leggings\"}'}}"
+        },
+        "feet": {
+          "item": "minecraft:netherite_boots",
+          "nbt": "{display:{Name:'{\"text\":\"Royal Boots\"}'}}"
+        },
+        "mainHand": {
+          "item": "minecraft:netherite_sword",
+          "nbt": "{display:{Name:'{\"text\":\"Royal Sword\"}'}}"
+        }
+      },
+      "abilities": [
+        {
+          "type": "dodge",
+          "cooldownTicks": 25,
+          "params": {
+            "chance": 0.3,
+            "distance": 3.0
+          }
+        },
+        {
+          "type": "charge",
+          "cooldownTicks": 70,
+          "params": {
+            "speed": 1.5,
+            "damage": 30.0,
+            "distance": 10.0
+          }
+        },
+        {
+          "type": "summon_minions",
+          "cooldownTicks": 200,
+          "params": {
+            "taunt": "&6&lGuards! Protect your King!"
+          }
+        },
+        {
+          "type": "slash_wave",
+          "cooldownTicks": 160,
+          "params": {
+            "damage": 35.0,
+            "speed": 1.8,
+            "range": 20.0,
+            "width": 1.4,
+            "chargeTime": 10
+          }
+        },
+        {
+          "type": "slam",
+          "cooldownTicks": 80,
+          "params": {
+            "radius": 5.0,
+            "damage": 40.0,
+            "knockback": 2.5,
+            "windupTicks": 16,
+            "teleportRange": 6.0
+          }
+        }
+      ],
+      "minions": [
+        {
+          "minionId": "pillager_guard",
+          "count": 2,
+          "maxAlive": 4,
+          "spawnRadius": 10.0
+        },
+        {
+          "minionId": "pillager_archer",
+          "count": 2,
+          "maxAlive": 4,
+          "spawnRadius": 10.0
+        }
+      ],
+      "transitionMessage": "&6&lPillager King: &cYou dare challenge your King?!",
+      "transitionSound": "minecraft:event.raid.horn",
+      "transitionParticle": "minecraft:explosion"
+    },
+    {
+      "hpThresholdPercent": 0.1,
+      "speedMultiplier": 1.0,
+      "damageMultiplier": 1.5,
+      "equipment": {
+        "head": null,
+        "chest": null,
+        "legs": null,
+        "feet": null,
+        "mainHand": {
+          "item": "minecraft:netherite_sword",
+          "nbt": "{display:{Name:'{\"text\":\"Royal Sword\"}'}}"
+        }
+      },
+      "abilities": [
+        {
+          "type": "dodge",
+          "cooldownTicks": 20,
+          "params": {
+            "chance": 0.3,
+            "distance": 3.0
+          }
+        },
+        {
+          "type": "charge",
+          "cooldownTicks": 40,
+          "params": {
+            "speed": 1.5,
+            "damage": 25.0,
+            "distance": 10.0
+          }
+        },
+        {
+          "type": "slash_wave",
+          "cooldownTicks": 80,
+          "params": {
+            "damage": 20.0,
+            "speed": 1.8,
+            "range": 20.0,
+            "width": 1.4,
+            "chargeTime": 20
+          }
+        },
+        {
+          "type": "slam",
+          "cooldownTicks": 60,
+          "params": {
+            "radius": 5.0,
+            "damage": 30.0,
+            "knockback": 2.5,
+            "windupTicks": 16,
+            "teleportRange": 6.0
+          }
+        }
+      ],
+      "minions": [],
+      "transitionMessage": "&6&lPillager King: &4&lIF I FALL, I SHALL TAKE YOU ALL WITH ME!",
+      "transitionSound": "minecraft:entity.ravager.roar",
+      "transitionParticle": "minecraft:flame"
+    }
+  ],
+  "loot": [
+    {
+      "item": "minecraft:netherite_sword",
+      "nbt": "{display:{Name:'{\"text\":\"Royal Sword\"}'}}",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "item": "minecraft:goat_horn",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "item": "minecraft:nether_star",
+      "count": 1,
+      "chance": 1.0
+    }
+  ],
+  "protection": {
+    "minecraft:mace": 0.2,
+    "projectile": 0.8
+  },
+  "faction": "pillager",
+  "fluid": {
+    "drownImmune": true,
+    "canSwim": true
+  },
+  "spawnLimits": {
+    "maxAlive": 1,
+    "cooldownSeconds": 180
+  },
+  "summon": [
+    {
+      "item": "minecraft:gold_ingot",
+      "name": "Pillagercrown",
+      "altar": "minecraft:chiseled_polished_blackstone",
+      "consume": false
+    }
+  ]
+}

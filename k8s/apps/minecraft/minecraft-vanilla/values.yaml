@@ -94,6 +94,8 @@ minecraft:
       more-beautiful-stairs
       more-beautiful-walls
       lmd
+      fiw-bosses:1.3.4
+      fiw-graves:1.3.0
       datapack:veinminer
       datapack:veinminer-enchantment
       
@@ -118,6 +120,40 @@ minecraft:
     enabled: true
     storageClass: openebs-hostpath
     size: 20Gi
+
+  extraVolumes:
+    - name: fiw-config
+      configMap:
+        name: minecraft-vanilla-fiw
+  extraVolumeMounts:
+    - name: fiw-config
+      mountPath: /config/fiw_bosses/bosses/1.json
+      subPath: 1.json
+      readOnly: true
+    - name: fiw-config
+      mountPath: /config/fiw_bosses/minions/2.json
+      subPath: 2.json
+      readOnly: true
+    - name: fiw-config
+      mountPath: /config/fiw_bosses/minions/3.json
+      subPath: 3.json
+      readOnly: true
+    - name: fiw-config
+      mountPath: /config/fiwgraves/config.json
+      subPath: 5.json
+      readOnly: true
+    - name: fiw-config
+      mountPath: /config/fiw_bosses/skins/1.png
+      subPath: 1.png
+      readOnly: true
+    - name: fiw-config
+      mountPath: /config/fiw_bosses/skins/2.png
+      subPath: 2.png
+      readOnly: true
+    - name: fiw-config
+      mountPath: /config/fiw_bosses/skins/3.png
+      subPath: 3.png
+      readOnly: true
 
   resources:
     requests:
