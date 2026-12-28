@@ -11,6 +11,16 @@ data:
         api_key: !env SONARR_API_KEY
         quality_definition:
           type: series
+        delay_profiles:
+          default:
+            enableUsenet: false
+            enableTorrent: true
+            preferredProtocol: torrent
+            usenetDelay: 0
+            torrentDelay: {{ .Values.config.sonarr.torrentDelayMinutes }}
+            bypassIfHighestQuality: false
+            bypassIfAboveCustomFormatScore: false
+            minimumCustomFormatScore: 0
         # Experimental: removes every profile not managed by this config (built-in
         # starter profiles, leftovers from renames). A profile still assigned to media
         # cannot be deleted and fails this instance's sync, so reassign media first.
@@ -191,6 +201,18 @@ data:
         api_key: !env RADARR_API_KEY
         quality_definition:
           type: movie
+        # Hold new releases so a better one uploaded shortly after is grabbed instead
+        # of downloading twice. No bypasses; user-invoked searches ignore the delay.
+        delay_profiles:
+          default:
+            enableUsenet: false
+            enableTorrent: true
+            preferredProtocol: torrent
+            usenetDelay: 0
+            torrentDelay: {{ .Values.config.radarr.torrentDelayMinutes }}
+            bypassIfHighestQuality: false
+            bypassIfAboveCustomFormatScore: false
+            minimumCustomFormatScore: 0
         # Experimental: removes every profile not managed by this config (built-in
         # starter profiles, leftovers from renames). A profile still assigned to media
         # cannot be deleted and fails this instance's sync, so reassign media first.

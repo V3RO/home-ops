@@ -22,6 +22,7 @@ config:
     baseUrl: http://sonarr.media.svc.cluster.local
     downloadClientName: qBittorrent
     category: tv
+    torrentDelayMinutes: 120
     rootFolders:
       - /data/media/tv
       - /data/media/anime
@@ -54,6 +55,7 @@ config:
     baseUrl: http://radarr.media.svc.cluster.local
     downloadClientName: qBittorrent
     category: movies
+    torrentDelayMinutes: 120
     rootFolders:
       - /data/media/movies
       - /data/media/anime-movies
