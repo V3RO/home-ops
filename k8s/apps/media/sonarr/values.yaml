@@ -1,84 +1,175 @@
-image:
-  repository: ghcr.io/linuxserver/sonarr
-  tag: "develop-5.0.0.3190-ls218"
-  pullPolicy: IfNotPresent
+home-ops-app-chart:
+  image:
+    repository: ghcr.io/linuxserver/sonarr
+    tag: "develop-5.0.0.3190-ls218"
+    pullPolicy: IfNotPresent
 
-env:
-  PUID: "1000"
-  PGID: "1000"
-  TZ: Europe/Vienna
+  strategy:
+    type: Recreate
 
-proxy:
-  HTTP_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
-  HTTPS_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
-  # Keep OIDC discovery/token calls off the VPN proxy: auth.schober.dev is the
-  # issuer and the backchannel must reach it directly.
-  NO_PROXY: "localhost,127.0.0.1,.svc.cluster.local,.cluster.local,auth.schober.dev,sonarr.schober.dev"
+  serviceAccount:
+    create: false
 
-service:
-  port: 80
-  targetPort: 8989
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-dotnet: sonarr
+    instrumentation.opentelemetry.io/otel-dotnet-auto-runtime: linux-musl-x64
+    instrumentation.opentelemetry.io/container-names: sonarr
 
-persistence:
-  config:
-    claimName: sonarr-config
-    size: 5Gi
-    mountPath: /config
-    storageClass: longhorn
-  data:
-    claimName: media-data
-    mountPath: /data
+  env:
+    - name: PUID
+      value: "1000"
+    - name: PGID
+      value: "1000"
+    - name: TZ
+      value: Europe/Vienna
+    - name: SONARR__AUTH__APIKEY
+      valueFrom:
+        secretKeyRef:
+          name: sonarr-secret
+          key: apiKey
+    # Sonarr parses the method with a case-sensitive Enum.TryParse.
+    - name: SONARR__AUTH__METHOD
+      value: Oidc
+    - name: SONARR__AUTH__REQUIRED
+      value: Enabled
+    # The OIDC user must match by verified email (the Authentik provider
+    # asserts email_verified) or sub; this is a single-user deployment.
+    - name: SONARR__AUTH__OIDCAUTHORITY
+      value: https://auth.schober.dev/application/o/sonarr/
+    - name: SONARR__AUTH__OIDCCLIENTID
+      value: sonarr
+    - name: SONARR__AUTH__OIDCCLIENTSECRET
+      valueFrom:
+        secretKeyRef:
+          name: sonarr-secret
+          key: oidcClientSecret
+    - name: SONARR__AUTH__OIDCUSERIDENTIFIER
+      value: mario@schober.dev
+    - name: SONARR__AUTH__OIDCPROVIDERNAME
+      value: Authentik
+    # Forwarded headers are only trusted from the pod network; without this
+    # Sonarr builds an http:// redirect_uri that Authentik rejects.
+    - name: SONARR__SERVER__TRUSTEDNETWORKS
+      value: 10.244.0.0/16
+    - name: SONARR__POSTGRES__HOST
+      value: sonarr-postgres-rw.media.svc.cluster.local
+    - name: SONARR__POSTGRES__PORT
+      value: "5432"
+    - name: SONARR__POSTGRES__USER
+      value: sonarr
+    - name: SONARR__POSTGRES__PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: cnpg-sonarr-credentials
+          key: password
+    - name: SONARR__POSTGRES__MAINDB
+      value: sonarr_main
+    - name: SONARR__POSTGRES__LOGDB
+      value: sonarr_log
+    - name: HTTP_PROXY
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: HTTPS_PROXY
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    # Keep OIDC discovery/token calls off the VPN proxy: auth.schober.dev is the
+    # issuer and the backchannel must reach it directly.
+    - name: NO_PROXY
+      value: localhost,127.0.0.1,.svc.cluster.local,.cluster.local,auth.schober.dev,sonarr.schober.dev
+    - name: http_proxy
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: https_proxy
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: no_proxy
+      value: localhost,127.0.0.1,.svc.cluster.local,.cluster.local,auth.schober.dev,sonarr.schober.dev
 
-postgres:
-  clusterName: sonarr-postgres
-  instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-  storage:
-    class: openebs-hostpath
-    # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
-    # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
-    # headroom during a WAL archive outage.
-    size: 10Gi
-  database: sonarr_main
-  logDatabase: sonarr_log
-  owner: sonarr
-  restore:
-    enabled: false
+  ports:
+    - name: http
+      containerPort: 8989
+      protocol: TCP
 
-app:
-  host: sonarr.schober.dev
-  gateway:
-    name: internal-gateway
-    namespace: istio-ingress-internal
-    sectionName: https
-  backendServiceName: sonarr
-  servicePort: 80
+  service:
+    ports:
+      - name: http
+        port: 80
+        targetPort: 8989
+        protocol: TCP
 
-externalSecret:
-  enabled: true
-  refreshInterval: 1h0m0s
-  secretStoreRef:
-    name: bitwarden-app-secrets
-    kind: ClusterSecretStore
-  keys:
-    apiKey: sonarr-api-key
-    cnpgPassword: sonarr-db-secret
-    oidcClientSecret: authentik-sonarr-client-secret
+  startupProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 60
 
-# Sonarr v5 reads its complete OIDC configuration from these values through
-# SONARR__AUTH__* environment variables.
-oidc:
-  authority: https://auth.schober.dev/application/o/sonarr/
-  clientId: sonarr
-  userIdentifier: mario@schober.dev
-  providerName: Authentik
+  livenessProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
 
-# Forwarded headers (X-Forwarded-Proto) are only trusted from these networks.
-# The internal gateway pod lives in the pod CIDR; without this Sonarr builds an
-# http:// redirect_uri and Authentik's strict redirect match rejects it.
-trustedNetworks: 10.244.0.0/16
+  readinessProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
 
-# Needed because the media namespace has a default-deny egress policy and OIDC
-# discovery must reach auth.schober.dev on TCP 443.
+  persistence:
+    config:
+      enabled: true
+      mountPath: /config
+      storageClass: longhorn
+      accessModes: [ReadWriteOnce]
+      size: 5Gi
+    data:
+      enabled: true
+      existingClaim: media-data
+      mountPath: /data
+
+  externalSecrets:
+    secret:
+      enabled: true
+      refreshInterval: 1h0m0s
+      secretStoreRef:
+        name: bitwarden-app-secrets
+        kind: ClusterSecretStore
+      data:
+        - secretKey: apiKey
+          remoteRef:
+            key: sonarr-api-key
+        - secretKey: oidcClientSecret
+          remoteRef:
+            key: authentik-sonarr-client-secret
+
+  home-ops-route-chart:
+    enabled: true
+    httpRouteNameOverride: httproute-sonarr
+    host: sonarr.schober.dev
+    backend:
+      port: 80
+
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      instances: 2
+      imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+      database: sonarr_main
+      owner: sonarr
+      extraDatabases:
+        - sonarr_log
+      # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
+      # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
+      # headroom during a WAL archive outage.
+      storage:
+        size: 10Gi
+        class: openebs-hostpath
+        resizeInUseVolumes: false
+    backup:
+      schedule: "0 45 3 * * *"
+      credentials:
+        accessKeyIdRef: sonarr-backup-id
+        secretAccessKeyRef: sonarr-backup-secret
+
 networkPolicy:
   enabled: true
