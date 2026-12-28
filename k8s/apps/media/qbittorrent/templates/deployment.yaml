@@ -16,6 +16,8 @@ spec:
     metadata:
       labels:
         app: qbittorrent
+        app.kubernetes.io/name: qbittorrent
+        app.kubernetes.io/instance: qbittorrent
     spec:
       dnsPolicy: "None"
       dnsConfig:

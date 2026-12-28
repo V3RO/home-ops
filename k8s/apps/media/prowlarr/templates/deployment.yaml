@@ -16,6 +16,8 @@ spec:
     metadata:
       labels:
         app: prowlarr
+        app.kubernetes.io/name: prowlarr
+        app.kubernetes.io/instance: prowlarr
       annotations:
         instrumentation.opentelemetry.io/inject-dotnet: prowlarr
         instrumentation.opentelemetry.io/otel-dotnet-auto-runtime: linux-musl-x64
