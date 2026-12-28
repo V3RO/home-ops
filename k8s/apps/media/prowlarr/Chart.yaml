@@ -2,4 +2,8 @@ apiVersion: v2
 name: prowlarr
 description: "Prowlarr indexer manager for the media stack"
 type: application
-version: 0.1.0
+version: 0.2.0
+dependencies:
+  - name: home-ops-app-chart
+    version: 0.5.0
+    repository: oci://zot.schober.dev/charts

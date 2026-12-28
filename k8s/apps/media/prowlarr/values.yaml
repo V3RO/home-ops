@@ -1,86 +1,163 @@
-image:
-  repository: ghcr.io/linuxserver/prowlarr
-  tag: "3.2.1"
-  pullPolicy: IfNotPresent
+home-ops-app-chart:
+  image:
+    repository: ghcr.io/linuxserver/prowlarr
+    tag: "3.2.1"
+    pullPolicy: IfNotPresent
 
-env:
-  PUID: "1000"
-  PGID: "1000"
-  TZ: Europe/Vienna
+  strategy:
+    type: Recreate
 
-proxy:
-  HTTP_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
-  HTTPS_PROXY: "http://gluetun-proxy.media.svc.cluster.local:8888"
-  NO_PROXY: "localhost,127.0.0.1,.svc.cluster.local,.cluster.local"
+  serviceAccount:
+    create: false
 
-service:
-  port: 80
-  targetPort: 9696
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-dotnet: prowlarr
+    instrumentation.opentelemetry.io/otel-dotnet-auto-runtime: linux-musl-x64
+    instrumentation.opentelemetry.io/container-names: prowlarr
 
-persistence:
-  config:
-    claimName: prowlarr-config
-    size: 2Gi
-    mountPath: /config
-    storageClass: longhorn
+  env:
+    - name: PUID
+      value: "1000"
+    - name: PGID
+      value: "1000"
+    - name: TZ
+      value: Europe/Vienna
+    - name: PROWLARR__AUTH__APIKEY
+      valueFrom:
+        secretKeyRef:
+          name: prowlarr-secret
+          key: apiKey
+    - name: PROWLARR__POSTGRES__HOST
+      value: prowlarr-postgres-rw.media.svc.cluster.local
+    - name: PROWLARR__POSTGRES__PORT
+      value: "5432"
+    - name: PROWLARR__POSTGRES__USER
+      value: prowlarr
+    - name: PROWLARR__POSTGRES__PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: cnpg-prowlarr-credentials
+          key: password
+    - name: PROWLARR__POSTGRES__MAINDB
+      value: prowlarr_main
+    - name: PROWLARR__POSTGRES__LOGDB
+      value: prowlarr_log
+    - name: HTTP_PROXY
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: HTTPS_PROXY
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: NO_PROXY
+      value: localhost,127.0.0.1,.svc.cluster.local,.cluster.local
+    - name: http_proxy
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: https_proxy
+      value: http://gluetun-proxy.media.svc.cluster.local:8888
+    - name: no_proxy
+      value: localhost,127.0.0.1,.svc.cluster.local,.cluster.local
 
-postgres:
-  clusterName: prowlarr-postgres
-  instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-  storage:
-    class: openebs-hostpath
-    # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
-    # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
-    # headroom during a WAL archive outage.
-    size: 10Gi
-  database: prowlarr_main
-  logDatabase: prowlarr_log
-  owner: prowlarr
-  restore:
-    enabled: false
+  lifecycle:
+    postStart:
+      exec:
+        command:
+          - /bin/sh
+          - -c
+          - |
+            file=/config/config.xml
+            i=0
+            while [ $i -lt 60 ]; do
+              if [ -f "$file" ]; then
+                if grep -q '<AuthenticationMethod>' "$file"; then
+                  sed -i 's|<AuthenticationMethod>[^<]*</AuthenticationMethod>|<AuthenticationMethod>External</AuthenticationMethod>|g' "$file"
+                elif grep -q '</Config>' "$file"; then
+                  sed -i '/<\/Config>/i\\  <AuthenticationMethod>External</AuthenticationMethod>' "$file"
+                fi
+                exit 0
+              fi
+              i=$((i + 1))
+              sleep 2
+            done
 
-app:
-  host: prowlarr.schober.dev
-  gateway:
-    name: internal-gateway
-    namespace: istio-ingress-internal
-    sectionName: https
-  backendServiceName: prowlarr
-  servicePort: 80
-  authentik:
+  ports:
+    - name: http
+      containerPort: 9696
+      protocol: TCP
+
+  service:
+    ports:
+      - name: http
+        port: 80
+        targetPort: 9696
+        protocol: TCP
+
+  startupProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+
+  livenessProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+
+  readinessProbe:
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+
+  persistence:
+    config:
+      enabled: true
+      mountPath: /config
+      storageClass: longhorn
+      accessModes: [ReadWriteOnce]
+      size: 2Gi
+
+  externalSecrets:
+    secret:
+      enabled: true
+      refreshInterval: 1h0m0s
+      secretStoreRef:
+        name: bitwarden-app-secrets
+        kind: ClusterSecretStore
+      data:
+        - secretKey: apiKey
+          remoteRef:
+            key: prowlarr-api-key
+
+  home-ops-route-chart:
     enabled: true
-    outpostService:
-      name: ak-outpost-proxy
-      namespace: authentik
-      port: 9000
-    extAuth:
-      pathPrefix: /outpost.goauthentik.io/auth/envoy
-      headersToForward:
-        - cookie
-      headersToBackend:
-        - set-cookie
-        - x-authentik-username
-        - x-authentik-groups
-        - x-authentik-entitlements
-        - x-authentik-email
-        - x-authentik-name
-        - x-authentik-uid
-        - x-authentik-jwt
-        - x-authentik-meta-jwks
-        - x-authentik-meta-outpost
-        - x-authentik-meta-provider
-        - x-authentik-meta-app
-        - x-authentik-meta-version
-      headersToClientOnSuccess:
-        - cookie
+    httpRouteNameOverride: httproute-prowlarr
+    host: prowlarr.schober.dev
+    backend:
+      port: 80
+    authentik:
+      enabled: true
 
-externalSecret:
-  enabled: true
-  refreshInterval: 1h0m0s
-  secretStoreRef:
-    name: bitwarden-app-secrets
-    kind: ClusterSecretStore
-  keys:
-    apiKey: prowlarr-api-key
-    cnpgPassword: prowlarr-db-secret
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      instances: 2
+      imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+      database: prowlarr_main
+      owner: prowlarr
+      extraDatabases:
+        - prowlarr_log
+      # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
+      # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
+      # headroom during a WAL archive outage.
+      storage:
+        size: 10Gi
+        class: openebs-hostpath
+        resizeInUseVolumes: false
+    backup:
+      schedule: "0 35 3 * * *"
+      credentials:
+        accessKeyIdRef: prowlarr-backup-id
+        secretAccessKeyRef: prowlarr-backup-secret
