@@ -1,4 +1,5 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- $targetPort := (index (index .Values "home-ops-app-chart").service.ports 0).targetPort }}
 # Default deny all egress from media namespace
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -103,7 +104,7 @@ spec:
               kubernetes.io/metadata.name: istio-ingress-internal
       ports:
         - protocol: TCP
-          port: {{ .Values.qbittorrent.service.targetPort }}
+          port: {{ $targetPort }}
     - from:
         - podSelector:
             matchLabels:
@@ -111,7 +112,7 @@ spec:
               app.kubernetes.io/instance: sonarr
       ports:
         - protocol: TCP
-          port: {{ .Values.qbittorrent.service.targetPort }}
+          port: {{ $targetPort }}
     - from:
         - podSelector:
             matchLabels:
@@ -119,7 +120,7 @@ spec:
               app.kubernetes.io/instance: radarr
       ports:
         - protocol: TCP
-          port: {{ .Values.qbittorrent.service.targetPort }}
+          port: {{ $targetPort }}
     - from:
         - podSelector:
             matchLabels:
@@ -127,14 +128,14 @@ spec:
               app.kubernetes.io/instance: prowlarr
       ports:
         - protocol: TCP
-          port: {{ .Values.qbittorrent.service.targetPort }}
+          port: {{ $targetPort }}
     - from:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: chaptarr
       ports:
         - protocol: TCP
-          port: {{ .Values.qbittorrent.service.targetPort }}
+          port: {{ $targetPort }}
     # qui (k8s/apps/media/qui) is the qBittorrent UI now and drives the Web API
     # on the internal Service. Without this rule its requests are dropped --
     # neutrally, as an i/o timeout -- because the only podSelector below is
@@ -145,7 +146,7 @@ spec:
               app.kubernetes.io/name: qui
       ports:
         - protocol: TCP
-          port: {{ .Values.qbittorrent.service.targetPort }}
+          port: {{ $targetPort }}
     - from:
         - podSelector: {}
       ports:

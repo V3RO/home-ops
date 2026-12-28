@@ -6,6 +6,6 @@ metadata:
   labels:
     app: qbittorrent
 data:
-  {{- range $key, $value := .Values.gluetun.env }}
+  {{- range $key, $value := (index .Values "home-ops-app-chart").gluetun.env }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}

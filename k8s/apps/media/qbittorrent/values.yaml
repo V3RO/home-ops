@@ -1,96 +1,129 @@
-gluetun:
-  image:
-    repository: qmcgaw/gluetun
-    tag: v3.41.4
-    pullPolicy: IfNotPresent
-  env:
-    VPN_SERVICE_PROVIDER: protonvpn
-    VPN_TYPE: wireguard
-    SERVER_COUNTRIES: Romania
-    VPN_PORT_FORWARDING: "on"
-    PORT_FORWARD_ONLY: "on"
-    VPN_PORT_FORWARDING_UP_COMMAND: 'wget -qO- --tries=12 --retry-connrefused --waitretry=5 --timeout=5 --header="Referer: http://127.0.0.1:8080" --post-data "json={\"listen_port\":{{PORTS}}}" "http://127.0.0.1:8080/api/v2/app/setPreferences"'
-    HTTPPROXY: "on"
-    HTTPPROXY_LISTENING_ADDRESS: ":8888"
-    FIREWALL_OUTBOUND_SUBNETS: "10.244.0.0/16,10.96.0.0/12"
-    FIREWALL_INPUT_PORTS: "8080,8888"
-    DNS_UPSTREAM_RESOLVER_TYPE: dot
-    DNS_UPSTREAM_RESOLVERS: "quad9,cloudflare"
-    DNS_CACHING: "on"
-  healthCheck:
-    port: 9999
-
-qbittorrent:
+home-ops-app-chart:
   image:
     repository: ghcr.io/linuxserver/qbittorrent
     tag: "5.3.2"
     pullPolicy: IfNotPresent
+  strategy:
+    type: Recreate
+  serviceAccount:
+    create: false
+  dnsPolicy: None
+  dnsConfig:
+    nameservers:
+      - "127.0.0.1"
+  initContainersTemplate: qbittorrent.initContainers
   env:
-    PUID: "1000"
-    PGID: "1000"
-    TZ: Europe/Vienna
-    WEBUI_PORT: "8080"
-  apiKey:
-    enabled: true
-    secretName: qbittorrent-api-key
-    secretKey: API_KEY
-  authBypass:
-    enabled: true
-    trustedReverseProxies: 10.244.0.0/16
-    authSubnetWhitelist: 0.0.0.0/0
+    - name: PUID
+      value: "1000"
+    - name: PGID
+      value: "1000"
+    - name: TZ
+      value: Europe/Vienna
+    - name: WEBUI_PORT
+      value: "8080"
+  ports:
+    - name: http
+      containerPort: 8080
+      protocol: TCP
   service:
-    port: 80
-    targetPort: 8080
-  downloads:
-    savePath: /data/downloads
-    tempPath: /data/downloads/incomplete
-    categories:
-      tv: /data/downloads/tv
-      movies: /data/downloads/movies
-      books: /data/downloads/books
-    excludedFileNames:
-      - "*.exe"
-      - "*.msi"
-      - "*.bat"
-      - "*.cmd"
-      - "*.com"
-      - "*.scr"
-      - "*.pif"
-      - "*.lnk"
-      - "*.vbs"
-      - "*.js"
-      - "*.ps1"
-      - "*.jar"
-      - "*.iso"
-  # Directories created (and chowned to PUID:PGID) by the init container.
-  # The book directories live here (instead of a Chaptarr-specific init
-  # container) so every media path is prepared in one place.
-  #
-  # /data/cross-seed is qui's hardlink/reflink base directory (k8s/apps/media/qui,
-  # Cross-Seed > After injection). It lives on the same media-data export as
-  # /data/downloads and /data/media so the links stay on one filesystem, and is
-  # created here so uid 1000 owns it before qui first writes to it.
-  mediaDirs:
-    - /data/media/tv
-    - /data/media/movies
-    - /data/media/books
-    - /data/media/books/audiobooks
-    - /data/media/books/ebooks
-    - /data/cross-seed
+    ports:
+      - name: http
+        port: 80
+        targetPort: 8080
+        protocol: TCP
+  livenessProbe:
+    httpGet:
+      path: /
+      port: http
+    initialDelaySeconds: 60
+    periodSeconds: 30
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  persistence:
+    config:
+      enabled: true
+      size: 2Gi
+      mountPath: /config
+      storageClass: longhorn
+      accessModes: [ReadWriteOnce]
+    data:
+      enabled: true
+      existingClaim: media-data
+      mountPath: /data
+  gluetun:
+    image:
+      repository: qmcgaw/gluetun
+      tag: v3.41.4
+      pullPolicy: IfNotPresent
+    env:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      SERVER_COUNTRIES: Romania
+      VPN_PORT_FORWARDING: "on"
+      PORT_FORWARD_ONLY: "on"
+      VPN_PORT_FORWARDING_UP_COMMAND: 'wget -qO- --tries=12 --retry-connrefused --waitretry=5 --timeout=5 --header="Referer: http://127.0.0.1:8080" --post-data "json={\"listen_port\":{{PORTS}}}" "http://127.0.0.1:8080/api/v2/app/setPreferences"'
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+      FIREWALL_OUTBOUND_SUBNETS: "10.244.0.0/16,10.96.0.0/12"
+      FIREWALL_INPUT_PORTS: "8080,8888"
+      DNS_UPSTREAM_RESOLVER_TYPE: dot
+      DNS_UPSTREAM_RESOLVERS: "quad9,cloudflare"
+      DNS_CACHING: "on"
+    healthCheck:
+      port: 9999
+  qbittorrent:
+    apiKey:
+      enabled: true
+      secretName: qbittorrent-api-key
+      secretKey: API_KEY
+    authBypass:
+      enabled: true
+      trustedReverseProxies: 10.244.0.0/16
+      authSubnetWhitelist: 0.0.0.0/0
+    downloads:
+      savePath: /data/downloads
+      tempPath: /data/downloads/incomplete
+      categories:
+        tv: /data/downloads/tv
+        movies: /data/downloads/movies
+        books: /data/downloads/books
+      excludedFileNames:
+        - "*.exe"
+        - "*.msi"
+        - "*.bat"
+        - "*.cmd"
+        - "*.com"
+        - "*.scr"
+        - "*.pif"
+        - "*.lnk"
+        - "*.vbs"
+        - "*.js"
+        - "*.ps1"
+        - "*.jar"
+        - "*.iso"
+    # Directories created (and chowned to PUID:PGID) by the init container.
+    # The book directories live here (instead of a Chaptarr-specific init
+    # container) so every media path is prepared in one place.
+    #
+    # /data/cross-seed is qui's hardlink/reflink base directory (k8s/apps/media/qui,
+    # Cross-Seed > After injection). It lives on the same media-data export as
+    # /data/downloads and /data/media so the links stay on one filesystem, and is
+    # created here so uid 1000 owns it before qui first writes to it.
+    mediaDirs:
+      - /data/media/tv
+      - /data/media/movies
+      - /data/media/books
+      - /data/media/books/audiobooks
+      - /data/media/books/ebooks
+      - /data/cross-seed
 
 proxy:
   service:
     port: 8888
-
-persistence:
-  config:
-    claimName: qbittorrent-config
-    size: 2Gi
-    mountPath: /config
-    storageClass: longhorn
-  data:
-    claimName: media-data
-    mountPath: /data
 
 app:
   # The stock qBittorrent WebUI is no longer user-facing: qui (k8s/apps/media/qui)
