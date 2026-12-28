@@ -48,6 +48,20 @@ qbittorrent:
       tv: /data/downloads/tv
       movies: /data/downloads/movies
       books: /data/downloads/books
+    excludedFileNames:
+      - "*.exe"
+      - "*.msi"
+      - "*.bat"
+      - "*.cmd"
+      - "*.com"
+      - "*.scr"
+      - "*.pif"
+      - "*.lnk"
+      - "*.vbs"
+      - "*.js"
+      - "*.ps1"
+      - "*.jar"
+      - "*.iso"
   # Directories created (and chowned to PUID:PGID) by the init container.
   # The book directories live here (instead of a Chaptarr-specific init
   # container) so every media path is prepared in one place.

@@ -43,7 +43,7 @@ spec:
               mkdir -p "${config_dir}"
               touch "${config_file}"
               tmp_file=$(mktemp)
-              awk -v authBypassEnabled='{{ if .Values.qbittorrent.authBypass.enabled }}true{{ else }}false{{ end }}' -v apiKeyEnabled='{{ if .Values.qbittorrent.apiKey.enabled }}true{{ else }}false{{ end }}' -v trusted='{{ .Values.qbittorrent.authBypass.trustedReverseProxies }}' -v whitelist='{{ .Values.qbittorrent.authBypass.authSubnetWhitelist }}' -v apiKey="${QBITTORRENT_API_KEY}" -v savePath='{{ .Values.qbittorrent.downloads.savePath }}' -v tempPath='{{ .Values.qbittorrent.downloads.tempPath }}' '
+              awk -v authBypassEnabled='{{ if .Values.qbittorrent.authBypass.enabled }}true{{ else }}false{{ end }}' -v apiKeyEnabled='{{ if .Values.qbittorrent.apiKey.enabled }}true{{ else }}false{{ end }}' -v trusted='{{ .Values.qbittorrent.authBypass.trustedReverseProxies }}' -v whitelist='{{ .Values.qbittorrent.authBypass.authSubnetWhitelist }}' -v apiKey="${QBITTORRENT_API_KEY}" -v savePath='{{ .Values.qbittorrent.downloads.savePath }}' -v tempPath='{{ .Values.qbittorrent.downloads.tempPath }}' -v excluded='{{ join ", " .Values.qbittorrent.downloads.excludedFileNames }}' '
                 BEGIN {
                   in_preferences = 0
                   in_bittorrent = 0
@@ -71,6 +71,10 @@ spec:
                     print "Session\\DefaultSavePath=" savePath
                     print "Session\\TempPathEnabled=true"
                     print "Session\\TempPath=" tempPath
+                    if (excluded != "") {
+                      print "Session\\ExcludedFileNamesEnabled=true"
+                      print "Session\\ExcludedFileNames=" excluded
+                    }
                     wrote_session = 1
                   }
                 }
@@ -96,7 +100,7 @@ spec:
                   if (index($0, "WebUI\\ReverseProxySupportEnabled=") == 1 || index($0, "WebUI\\TrustedReverseProxiesList=") == 1 || index($0, "WebUI\\AuthSubnetWhitelistEnabled=") == 1 || index($0, "WebUI\\AuthSubnetWhitelist=") == 1 || index($0, "WebUI\\APIKey=") == 1) {
                     next
                   }
-                  if (in_bittorrent && (index($0, "Session\\DefaultSavePath=") == 1 || index($0, "Session\\TempPathEnabled=") == 1 || index($0, "Session\\TempPath=") == 1)) {
+                  if (in_bittorrent && (index($0, "Session\\DefaultSavePath=") == 1 || index($0, "Session\\TempPathEnabled=") == 1 || index($0, "Session\\TempPath=") == 1 || index($0, "Session\\ExcludedFileNames") == 1)) {
                     next
                   }
                   print
