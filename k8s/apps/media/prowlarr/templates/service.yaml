@@ -6,7 +6,8 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: prowlarr
+    app.kubernetes.io/name: prowlarr
+    app.kubernetes.io/instance: prowlarr
   ports:
     - name: http
       port: {{ .Values.service.port }}

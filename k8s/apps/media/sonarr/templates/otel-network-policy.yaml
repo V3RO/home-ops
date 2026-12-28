@@ -6,7 +6,8 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: sonarr
+      app.kubernetes.io/name: sonarr
+      app.kubernetes.io/instance: sonarr
   policyTypes:
     - Egress
   egress:

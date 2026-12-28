@@ -43,7 +43,8 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: qbittorrent
+      app.kubernetes.io/name: qbittorrent
+      app.kubernetes.io/instance: qbittorrent
   policyTypes:
     - Egress
   egress:
@@ -91,7 +92,8 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: qbittorrent
+      app.kubernetes.io/name: qbittorrent
+      app.kubernetes.io/instance: qbittorrent
   policyTypes:
     - Ingress
   ingress:
@@ -105,21 +107,24 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app: sonarr
+              app.kubernetes.io/name: sonarr
+              app.kubernetes.io/instance: sonarr
       ports:
         - protocol: TCP
           port: {{ .Values.qbittorrent.service.targetPort }}
     - from:
         - podSelector:
             matchLabels:
-              app: radarr
+              app.kubernetes.io/name: radarr
+              app.kubernetes.io/instance: radarr
       ports:
         - protocol: TCP
           port: {{ .Values.qbittorrent.service.targetPort }}
     - from:
         - podSelector:
             matchLabels:
-              app: prowlarr
+              app.kubernetes.io/name: prowlarr
+              app.kubernetes.io/instance: prowlarr
       ports:
         - protocol: TCP
           port: {{ .Values.qbittorrent.service.targetPort }}

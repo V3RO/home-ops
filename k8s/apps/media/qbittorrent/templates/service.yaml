@@ -6,7 +6,8 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: qbittorrent
+    app.kubernetes.io/name: qbittorrent
+    app.kubernetes.io/instance: qbittorrent
   ports:
     - name: http
       port: {{ .Values.qbittorrent.service.port }}
@@ -21,7 +22,8 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: qbittorrent
+    app.kubernetes.io/name: qbittorrent
+    app.kubernetes.io/instance: qbittorrent
   ports:
     - name: http-proxy
       port: {{ .Values.proxy.service.port }}
