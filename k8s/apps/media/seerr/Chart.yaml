@@ -8,3 +8,7 @@ dependencies:
     version: 3.11.1
     repository: oci://ghcr.io/seerr-team/seerr
     alias: seerr
+  - name: home-ops-cnpg-database-chart
+    version: 0.1.0
+    repository: oci://zot.schober.dev/charts
+    condition: home-ops-cnpg-database-chart.enabled

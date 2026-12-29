@@ -140,6 +140,18 @@ home-ops-app-chart:
     authentik:
       enabled: true
 
+  # Stage empty databases on the shared cluster. The existing release still
+  # manages the credentials and the application still uses its dedicated cluster.
+  home-ops-cnpg-database-chart:
+    enabled: true
+    cluster:
+      name: media-postgres
+    credentials:
+      create: false
+    databases:
+      - prowlarr_main
+      - prowlarr_log
+
   home-ops-cnpg-cluster-chart:
     enabled: true
     cluster:

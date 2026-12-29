@@ -149,6 +149,18 @@ home-ops-app-chart:
     backend:
       port: 80
 
+  # Stage empty databases on the shared cluster. The existing release still
+  # manages the credentials and the application still uses its dedicated cluster.
+  home-ops-cnpg-database-chart:
+    enabled: true
+    cluster:
+      name: media-postgres
+    credentials:
+      create: false
+    databases:
+      - sonarr_main
+      - sonarr_log
+
   home-ops-cnpg-cluster-chart:
     enabled: true
     cluster:

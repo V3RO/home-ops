@@ -35,6 +35,15 @@ seerr:
       name: seerr-config
       storageClass: longhorn
 
+# Stage empty databases on the shared cluster. The existing release still
+# manages the credentials and the application still uses its dedicated cluster.
+home-ops-cnpg-database-chart:
+  enabled: true
+  cluster:
+    name: media-postgres
+  credentials:
+    create: false
+
 # --- Custom template values (platform integration) ---
 
 postgres:
