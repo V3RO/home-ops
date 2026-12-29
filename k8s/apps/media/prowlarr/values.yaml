@@ -1,5 +1,4 @@
 home-ops-app-chart:
-  replicaCount: 0
   image:
     repository: ghcr.io/linuxserver/prowlarr
     tag: "3.2.1"
