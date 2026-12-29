@@ -1,0 +1,9 @@
+apiVersion: v2
+name: media-postgres
+description: Shared PostgreSQL cluster for media applications
+type: application
+version: 0.1.0
+dependencies:
+  - name: home-ops-cnpg-cluster-chart
+    version: 0.1.2
+    repository: oci://zot.schober.dev/charts

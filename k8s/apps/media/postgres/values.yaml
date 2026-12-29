@@ -1,0 +1,23 @@
+home-ops-cnpg-cluster-chart:
+  # Argo CD releases this directory as postgres. Use media for the cluster,
+  # bootstrap credentials and VersityGW backup prefix instead.
+  nameOverride: media
+  cluster:
+    name: media-postgres
+    instances: 2
+    imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+    # Bootstrap only. Each application manages its own DatabaseRole and databases.
+    database: media
+    owner: media
+    storage:
+      # Leave headroom for retained WAL during archive outages. Size manually.
+      size: 10Gi
+      class: openebs-hostpath
+      resizeInUseVolumes: false
+  backup:
+    enabled: true
+    schedule: "0 40 4 * * *"
+    retentionPolicy: 7d
+    credentials:
+      accessKeyIdRef: media-backup-id
+      secretAccessKeyRef: media-backup-secret
