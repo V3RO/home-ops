@@ -39,6 +39,8 @@ spec:
         instrumentation.opentelemetry.io/inject-python: "homelab"
       labels:
         app: {{ $name }}
+        app.kubernetes.io/name: {{ $name }}
+        app.kubernetes.io/instance: {{ $name }}
     spec:
       containers:
         - name: {{ $name }}
