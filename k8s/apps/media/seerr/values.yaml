@@ -4,7 +4,6 @@
 # managed in the Seerr UI, not by this chart. The profile names to select there
 # are defined in ../configarr/values.yaml.
 seerr:
-  replicaCount: 0
   fullnameOverride: seerr
   podAnnotations:
     instrumentation.opentelemetry.io/inject-nodejs: "seerr"
