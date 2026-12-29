@@ -35,31 +35,12 @@ seerr:
       name: seerr-config
       storageClass: longhorn
 
-# Stage empty databases on the shared cluster. The existing release still
-# manages the credentials and the application still uses its dedicated cluster.
 home-ops-cnpg-database-chart:
   enabled: true
   cluster:
     name: media-postgres
-  credentials:
-    create: false
 
 # --- Custom template values (platform integration) ---
-
-postgres:
-  clusterName: seerr-postgres
-  instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-  storage:
-    class: openebs-hostpath
-    size: 2Gi
-  database: seerr
-  owner: seerr
-  # One-shot cluster-rebuild toggle: set true BEFORE first apply so the cluster
-  # bootstraps from the barman-cloud backup in versitygw instead of initdb.
-  # Flip back to false once the restored cluster is healthy.
-  restore:
-    enabled: false
 
 app:
   host: seerr.schober.dev
@@ -98,11 +79,3 @@ app:
 
 networkPolicy:
   enabled: true
-
-externalSecret:
-  enabled: true
-  refreshInterval: 1h0m0s
-  # Bitwarden entry holding the postgres password for the seerr role —
-  # auto-created by the PushSecret in db-password.yaml (IfNotExists, so it
-  # never overwrites the value a restored database expects).
-  cnpgPasswordKey: seerr-db-secret

@@ -140,36 +140,10 @@ home-ops-app-chart:
     authentik:
       enabled: true
 
-  # Stage empty databases on the shared cluster. The existing release still
-  # manages the credentials and the application still uses its dedicated cluster.
   home-ops-cnpg-database-chart:
     enabled: true
     cluster:
       name: media-postgres
-    credentials:
-      create: false
     databases:
       - prowlarr_main
       - prowlarr_log
-
-  home-ops-cnpg-cluster-chart:
-    enabled: true
-    cluster:
-      instances: 2
-      imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-      database: prowlarr_main
-      owner: prowlarr
-      extraDatabases:
-        - prowlarr_log
-      # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
-      # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
-      # headroom during a WAL archive outage.
-      storage:
-        size: 10Gi
-        class: openebs-hostpath
-        resizeInUseVolumes: false
-    backup:
-      schedule: "0 35 3 * * *"
-      credentials:
-        accessKeyIdRef: prowlarr-backup-id
-        secretAccessKeyRef: prowlarr-backup-secret

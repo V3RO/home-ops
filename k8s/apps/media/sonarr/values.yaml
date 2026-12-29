@@ -149,39 +149,13 @@ home-ops-app-chart:
     backend:
       port: 80
 
-  # Stage empty databases on the shared cluster. The existing release still
-  # manages the credentials and the application still uses its dedicated cluster.
   home-ops-cnpg-database-chart:
     enabled: true
     cluster:
       name: media-postgres
-    credentials:
-      create: false
     databases:
       - sonarr_main
       - sonarr_log
-
-  home-ops-cnpg-cluster-chart:
-    enabled: true
-    cluster:
-      instances: 2
-      imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-      database: sonarr_main
-      owner: sonarr
-      extraDatabases:
-        - sonarr_log
-      # 10Gi: with archive_timeout=5min PostgreSQL emits a 16MB WAL segment
-      # every 5 minutes even when idle, so a 2Gi volume only leaves ~9h of
-      # headroom during a WAL archive outage.
-      storage:
-        size: 10Gi
-        class: openebs-hostpath
-        resizeInUseVolumes: false
-    backup:
-      schedule: "0 45 3 * * *"
-      credentials:
-        accessKeyIdRef: sonarr-backup-id
-        secretAccessKeyRef: sonarr-backup-secret
 
 networkPolicy:
   enabled: true
