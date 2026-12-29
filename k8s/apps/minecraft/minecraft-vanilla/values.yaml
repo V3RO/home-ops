@@ -80,7 +80,6 @@ minecraft:
     modrinthProjects: |
       lithium?:mc26.3-0.26.2-fabric
       ferrite-core?:9.0.0-fabric
-      moonrise-opt:1.2.0+61c1328
       clumps:26.3.2
       lazydfu?
       modernfix?
@@ -98,7 +97,7 @@ minecraft:
       fiw-graves:1.3.0
       datapack:veinminer
       datapack:veinminer-enchantment
-      
+
 
   jvm:
     initMemory: 3G
