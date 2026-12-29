@@ -4,7 +4,7 @@ image:
   pullPolicy: IfNotPresent
 
 schedule: "0 0 * * *"
-suspend: false
+suspend: true
 concurrencyPolicy: Forbid
 successfulJobsHistoryLimit: 1
 failedJobsHistoryLimit: 1
