@@ -5,3 +5,4 @@ forgejo:
 repositories:
   - name: home-ops
   - name: tekton-catalog
+  - name: home-ops-cnpg-database-chart
