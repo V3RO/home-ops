@@ -9,7 +9,8 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: {{ $name }}
+    app.kubernetes.io/name: {{ $name }}
+    app.kubernetes.io/instance: {{ $name }}
   ports:
     - name: http
       port: {{ default 80 (get $svc "port") }}
