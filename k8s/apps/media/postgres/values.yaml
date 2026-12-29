@@ -24,4 +24,4 @@ home-ops-cnpg-cluster-chart:
 
 # Temporary application egress fence: off, all (maintenance), or sources (after cutover).
 # Does not prevent administrative connections or stop existing sessions.
-migrationFence: "all"
+migrationFence: "sources"
