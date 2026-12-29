@@ -34,6 +34,12 @@ spec:
         - podSelector:
             matchLabels:
               cnpg.io/cluster: {{ .Values.postgres.clusterName }}
+        {{- $shared := index .Values "home-ops-cnpg-database-chart" }}
+        {{- if $shared.enabled }}
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $shared.cluster.name | quote }}
+        {{- end }}
       ports:
         - protocol: TCP
           port: 5432

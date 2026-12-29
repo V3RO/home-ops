@@ -21,3 +21,7 @@ home-ops-cnpg-cluster-chart:
     credentials:
       accessKeyIdRef: media-backup-id
       secretAccessKeyRef: media-backup-secret
+
+# Temporary application egress fence: off, all (maintenance), or sources (after cutover).
+# Does not prevent administrative connections or stop existing sessions.
+migrationFence: "off"

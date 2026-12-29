@@ -1,0 +1,37 @@
+{{- $mode := .Values.migrationFence -}}
+{{- if not (has $mode (list "off" "all" "sources")) }}
+{{- fail "migrationFence must be off, all or sources" }}
+{{- end }}
+{{- if ne $mode "off" }}
+{{- $apps := list "chaptarr" "prowlarr" "qui" "radarr" "seerr" "sonarr" }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: media-postgres-migration-fence
+  namespace: {{ .Release.Namespace }}
+spec:
+  # A deny takes precedence over the namespace's intra-media allow rule.
+  enableDefaultDeny:
+    egress: false
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values: {{ $apps | toJson }}
+  egressDeny:
+    - toEndpoints:
+        - matchExpressions:
+            - key: cnpg.io/cluster
+              operator: In
+              values:
+                {{- range $app := $apps }}
+                - {{ $app }}-postgres
+                {{- end }}
+                {{- if eq $mode "all" }}
+                - media-postgres
+                {{- end }}
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+{{- end }}
