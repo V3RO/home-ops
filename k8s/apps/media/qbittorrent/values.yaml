@@ -76,6 +76,7 @@ home-ops-app-chart:
     healthCheck:
       port: 9999
   qbittorrent:
+    networkInterface: tun0
     apiKey:
       enabled: true
       secretName: qbittorrent-api-key

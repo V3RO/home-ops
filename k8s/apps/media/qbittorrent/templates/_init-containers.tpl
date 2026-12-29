@@ -3,7 +3,8 @@
 {{- range .Values.env -}}
 {{- $_ := set $env .name .value -}}
 {{- end -}}
-{{- if or .Values.qbittorrent.authBypass.enabled .Values.qbittorrent.apiKey.enabled .Values.qbittorrent.downloads.categories }}
+{{- $iface := required "qbittorrent.networkInterface is required" .Values.qbittorrent.networkInterface -}}
+{{- if not (regexMatch "^[a-zA-Z0-9_.-]+$" $iface) }}{{ fail "invalid qbittorrent.networkInterface" }}{{ end -}}
 - name: configure-qbittorrent-auth
   image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
   imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -24,13 +25,7 @@
       mkdir -p "${config_dir}"
       touch "${config_file}"
       tmp_file=$(mktemp)
-      awk -v authBypassEnabled='{{ if .Values.qbittorrent.authBypass.enabled }}true{{ else }}false{{ end }}' -v apiKeyEnabled='{{ if .Values.qbittorrent.apiKey.enabled }}true{{ else }}false{{ end }}' -v trusted='{{ .Values.qbittorrent.authBypass.trustedReverseProxies }}' -v whitelist='{{ .Values.qbittorrent.authBypass.authSubnetWhitelist }}' -v apiKey="${QBITTORRENT_API_KEY}" -v savePath='{{ .Values.qbittorrent.downloads.savePath }}' -v tempPath='{{ .Values.qbittorrent.downloads.tempPath }}' -v excluded='{{ join ", " .Values.qbittorrent.downloads.excludedFileNames }}' '
-        BEGIN {
-          in_preferences = 0
-          in_bittorrent = 0
-          wrote_settings = 0
-          wrote_session = 0
-        }
+      awk -v iface={{ $iface | squote }} -v authBypassEnabled='{{ if .Values.qbittorrent.authBypass.enabled }}true{{ else }}false{{ end }}' -v apiKeyEnabled='{{ if .Values.qbittorrent.apiKey.enabled }}true{{ else }}false{{ end }}' -v trusted='{{ .Values.qbittorrent.authBypass.trustedReverseProxies }}' -v whitelist='{{ .Values.qbittorrent.authBypass.authSubnetWhitelist }}' -v apiKey="${QBITTORRENT_API_KEY}" -v savePath='{{ .Values.qbittorrent.downloads.savePath }}' -v tempPath='{{ .Values.qbittorrent.downloads.tempPath }}' -v excluded='{{ join ", " .Values.qbittorrent.downloads.excludedFileNames }}' '
         function write_settings() {
           if (!wrote_settings) {
             if (authBypassEnabled == "true") {
@@ -49,6 +44,10 @@
         }
         function write_session() {
           if (!wrote_session) {
+            print "Session\\Interface=" iface
+            print "Session\\InterfaceName=" iface
+            print "Session\\InterfaceAddress="
+            print "Session\\LSDEnabled=false"
             print "Session\\DefaultSavePath=" savePath
             print "Session\\TempPathEnabled=true"
             print "Session\\TempPath=" tempPath
@@ -59,29 +58,24 @@
             wrote_session = 1
           }
         }
+        /^\[/ {
+          section = $0
+          print
+          if (section == "[Preferences]") write_settings()
+          if (section == "[BitTorrent]") write_session()
+          if (section == "[Network]" && !wrote_network) {
+            print "PortForwardingEnabled=false"
+            wrote_network = 1
+          }
+          next
+        }
         {
-          if ($0 == "[Preferences]") {
-            print
-            in_preferences = 1
-            in_bittorrent = 0
-            write_settings()
-            next
-          }
-          if ($0 == "[BitTorrent]") {
-            print
-            in_bittorrent = 1
-            in_preferences = 0
-            write_session()
-            next
-          }
-          if ((in_preferences || in_bittorrent) && $0 ~ /^\[/) {
-            in_preferences = 0
-            in_bittorrent = 0
-          }
+          if (section == "[Network]" && index($0, "PortForwardingEnabled=") == 1) next
+          if (section == "[BitTorrent]" && $0 ~ /^Session\\(Interface|InterfaceName|InterfaceAddress|LSDEnabled)=/) next
           if (index($0, "WebUI\\ReverseProxySupportEnabled=") == 1 || index($0, "WebUI\\TrustedReverseProxiesList=") == 1 || index($0, "WebUI\\AuthSubnetWhitelistEnabled=") == 1 || index($0, "WebUI\\AuthSubnetWhitelist=") == 1 || index($0, "WebUI\\APIKey=") == 1) {
             next
           }
-          if (in_bittorrent && (index($0, "Session\\DefaultSavePath=") == 1 || index($0, "Session\\TempPathEnabled=") == 1 || index($0, "Session\\TempPath=") == 1 || index($0, "Session\\ExcludedFileNames") == 1)) {
+          if (section == "[BitTorrent]" && (index($0, "Session\\DefaultSavePath=") == 1 || index($0, "Session\\TempPathEnabled=") == 1 || index($0, "Session\\TempPath=") == 1 || index($0, "Session\\ExcludedFileNames") == 1)) {
             next
           }
           print
@@ -94,6 +88,10 @@
           if (!wrote_session) {
             print "[BitTorrent]"
             write_session()
+          }
+          if (!wrote_network) {
+            print "[Network]"
+            print "PortForwardingEnabled=false"
           }
         }
       ' "${config_file}" > "${tmp_file}"
@@ -116,7 +114,6 @@
       mountPath: {{ .Values.persistence.config.mountPath }}
     - name: data
       mountPath: {{ .Values.persistence.data.mountPath }}
-{{- end }}
 - name: gluetun
   image: "{{ .Values.gluetun.image.repository }}:{{ .Values.gluetun.image.tag }}"
   imagePullPolicy: {{ .Values.gluetun.image.pullPolicy }}
