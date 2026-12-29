@@ -48,7 +48,7 @@ home-ops-app-chart:
     - name: QUI__DATABASE_ENGINE
       value: postgres
     - name: QUI__DATABASE_HOST
-      value: qui-postgres-rw.media.svc.cluster.local
+      value: media-postgres-rw.media.svc.cluster.local
     - name: QUI__DATABASE_PORT
       value: "5432"
     - name: QUI__DATABASE_USER

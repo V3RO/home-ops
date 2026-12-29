@@ -65,7 +65,7 @@ home-ops-app-chart:
     # cache); the cluster helper creates the main one and creates the other two
     # through postInitSQL below.
     - name: Chaptarr__Postgres__Host
-      value: chaptarr-postgres-rw.media.svc.cluster.local
+      value: media-postgres-rw.media.svc.cluster.local
     - name: Chaptarr__Postgres__Port
       value: "5432"
     - name: Chaptarr__Postgres__User

@@ -29,7 +29,7 @@ home-ops-app-chart:
           name: prowlarr-secret
           key: apiKey
     - name: PROWLARR__POSTGRES__HOST
-      value: prowlarr-postgres-rw.media.svc.cluster.local
+      value: media-postgres-rw.media.svc.cluster.local
     - name: PROWLARR__POSTGRES__PORT
       value: "5432"
     - name: PROWLARR__POSTGRES__USER

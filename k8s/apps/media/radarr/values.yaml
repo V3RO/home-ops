@@ -24,7 +24,7 @@ home-ops-app-chart:
           name: radarr-secret
           key: apiKey
     - name: RADARR__POSTGRES__HOST
-      value: radarr-postgres-rw.media.svc.cluster.local
+      value: media-postgres-rw.media.svc.cluster.local
     - name: RADARR__POSTGRES__PORT
       value: "5432"
     - name: RADARR__POSTGRES__USER

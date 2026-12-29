@@ -17,7 +17,7 @@ seerr:
     - name: DB_TYPE
       value: postgres
     - name: DB_HOST
-      value: seerr-postgres-rw.media.svc.cluster.local
+      value: media-postgres-rw.media.svc.cluster.local
     - name: DB_PORT
       value: "5432"
     - name: DB_USER

@@ -53,7 +53,7 @@ home-ops-app-chart:
     - name: SONARR__SERVER__TRUSTEDNETWORKS
       value: 10.244.0.0/16
     - name: SONARR__POSTGRES__HOST
-      value: sonarr-postgres-rw.media.svc.cluster.local
+      value: media-postgres-rw.media.svc.cluster.local
     - name: SONARR__POSTGRES__PORT
       value: "5432"
     - name: SONARR__POSTGRES__USER
