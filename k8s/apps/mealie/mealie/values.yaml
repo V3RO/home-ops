@@ -1,90 +1,157 @@
-replicaCount: 1
+home-ops-app-chart:
+  image:
+    repository: ghcr.io/mealie-recipes/mealie
+    tag: v3.33.0
+    pullPolicy: IfNotPresent
 
-image:
-  repository: ghcr.io/mealie-recipes/mealie
-  tag: v3.33.0
-  pullPolicy: IfNotPresent
+  replicaCount: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
 
-service:
-  port: 80
-  targetPort: 9000
+  serviceAccount:
+    create: false
 
-app:
-  host: mealie.schober.dev
-  gateway:
-    name: internal-gateway
-    namespace: istio-ingress-internal
-    sectionName: https
-  backendServiceName: mealie
-  servicePort: 80
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-python: homelab
 
-mealie:
   env:
-    ALLOW_SIGNUP: "false"
-    PUID: "1000"
-    PGID: "1000"
-    TZ: Europe/Vienna
-    BASE_URL: https://mealie.schober.dev
-    DB_ENGINE: postgres
-    ALLOW_PASSWORD_LOGIN: "false"
-  extraEnv: []
-  secretKey:
+    - name: ALLOW_SIGNUP
+      value: "false"
+    - name: PUID
+      value: "1000"
+    - name: PGID
+      value: "1000"
+    - name: TZ
+      value: Europe/Vienna
+    - name: BASE_URL
+      value: https://mealie.schober.dev
+    - name: DB_ENGINE
+      value: postgres
+    - name: POSTGRES_SERVER
+      valueFrom:
+        secretKeyRef:
+          name: mealie-postgres-app
+          key: host
+    - name: POSTGRES_PORT
+      valueFrom:
+        secretKeyRef:
+          name: mealie-postgres-app
+          key: port
+    - name: POSTGRES_DB
+      valueFrom:
+        secretKeyRef:
+          name: mealie-postgres-app
+          key: dbname
+    - name: POSTGRES_USER
+      valueFrom:
+        secretKeyRef:
+          name: mealie-postgres-app
+          key: username
+    - name: POSTGRES_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: cnpg-mealie-credentials
+          key: password
+    - name: SECRET_KEY
+      valueFrom:
+        secretKeyRef:
+          name: mealie-secret
+          key: SECRET_KEY
+    - name: OIDC_AUTH_ENABLED
+      value: "true"
+    - name: OIDC_PROVIDER_NAME
+      value: authentik
+    - name: OIDC_CONFIGURATION_URL
+      value: https://auth.schober.dev/application/o/mealie/.well-known/openid-configuration
+    - name: OIDC_CLIENT_ID
+      value: mealie
+    - name: OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: mealie-secret
+          key: OIDC_CLIENT_SECRET
+    - name: OIDC_SIGNUP_ENABLED
+      value: "true"
+    - name: OIDC_USER_GROUP
+      value: homelab-users
+    - name: OIDC_ADMIN_GROUP
+      value: homelab-admins
+    - name: OIDC_AUTO_REDIRECT
+      value: "true"
+    - name: OIDC_REMEMBER_ME
+      value: "true"
+
+  ports:
+    - name: http
+      containerPort: 9000
+      protocol: TCP
+
+  service:
+    ports:
+      - name: http
+        port: 80
+        targetPort: 9000
+        protocol: TCP
+
+  livenessProbe:
+    httpGet:
+      path: /
+      port: http
+
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+
+  persistence:
+    data:
+      enabled: true
+      mountPath: /app/data
+      storageClass: longhorn
+      accessModes: [ReadWriteOnce]
+      size: 5Gi
+
+  externalSecrets:
+    secret:
+      enabled: true
+      refreshInterval: 1h0m0s
+      secretStoreRef:
+        name: bitwarden-app-secrets
+        kind: ClusterSecretStore
+      data:
+        - secretKey: SECRET_KEY
+          remoteRef:
+            key: mealie-secret-key
+        - secretKey: OIDC_CLIENT_SECRET
+          remoteRef:
+            key: authentik-mealie-client-secret
+
+  home-ops-route-chart:
     enabled: true
-    secretName: mealie-secret
-    secretKey: SECRET_KEY
+    httpRouteNameOverride: httproute-mealie
+    host: mealie.schober.dev
+    backend:
+      port: 80
 
-authentik:
-  enabled: true
-  providerName: authentik
-  configurationUrl: https://auth.schober.dev/application/o/mealie/.well-known/openid-configuration
-  clientId: mealie
-  clientSecret:
-    secretName: mealie-secret
-    secretKey: OIDC_CLIENT_SECRET
-  signupEnabled: true
-  autoRedirect: true
-  rememberMe: true
-  groups:
-    users: homelab-users
-    admins: homelab-admins
-
-persistence:
-  enabled: true
-  claimName: mealie-data
-  accessMode: ReadWriteOnce
-  storageClass: longhorn
-  size: 5Gi
-  mountPath: /app/data
-
-postgres:
-  enabled: true
-  clusterName: mealie-postgres
-  instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.1
-  storage:
-    class: openebs-hostpath
-    size: 2Gi
-  database: mealie
-  owner: mealie
-  restore: false
-
-database:
-  secretName: mealie-postgres-app
-  passwordSecretName: cnpg-mealie-credentials
-  keys:
-    host: host
-    port: port
-    dbname: dbname
-    username: username
-    password: password
-
-externalSecret:
-  enabled: true
-  refreshInterval: 1h0m0s
-  secretStoreRef:
-    name: bitwarden-app-secrets
-    kind: ClusterSecretStore
-  keys:
-    secretKey: mealie-secret-key
-    oidcClientSecret: authentik-mealie-client-secret
-    cnpgPassword: mealie-db-secret
+  home-ops-cnpg-cluster-chart:
+    enabled: true
+    cluster:
+      instances: 2
+      imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+      database: mealie
+      owner: mealie
+      storage:
+        class: openebs-hostpath
+        size: 2Gi
+    credentials:
+      remoteKey: mealie-db-secret
+      generate:
+        enabled: false
+    backup:
+      schedule: "0 25 3 * * *"
+      credentials:
+        accessKeyIdRef: mealie-backup-id
+        secretAccessKeyRef: mealie-backup-secret
